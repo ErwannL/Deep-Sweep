@@ -57,7 +57,7 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				DSUI::Card(
-					SAssignNew(Pages, SWidgetSwitcher).IsEnabled_Lambda([this]() { return CanPlay() || (Pages.IsValid() && Pages->GetActiveWidgetIndex() == 2); })
+					SAssignNew(Pages, SWidgetSwitcher)
 					+ SWidgetSwitcher::Slot()[ BuildHome() ]
 					+ SWidgetSwitcher::Slot()[ BuildJoin() ]
 					+ SWidgetSwitcher::Slot()[ BuildOptions() ]
@@ -67,7 +67,7 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 			[ SNew(SBox).WidthOverride(560.f)[ SNew(STextBlock).Text(this, &SDSMainMenu::GetStatus).ColorAndOpacity(this, &SDSMainMenu::GetStatusColor).Font(DSUI::Font(16)).AutoWrapText(true) ] ]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(30.f)
-		[ SNew(STextBlock).Text(LOCTEXT("Ver", "v0.4  -  1 a 4 plongeurs  -  Hamachi : rejoins avec l'IP 25.x.x.x de l'hote")).Font(DSUI::Font(13, false)).ColorAndOpacity(FLinearColor(1, 1, 1, 0.6f)) ]
+		[ SNew(STextBlock).Text(LOCTEXT("Ver", "v0.4.1  -  1 a 4 plongeurs  -  Hamachi : rejoins avec l'IP 25.x.x.x de l'hote")).Font(DSUI::Font(13, false)).ColorAndOpacity(FLinearColor(1, 1, 1, 0.6f)) ]
 	];
 	Refresh();
 }
@@ -105,9 +105,9 @@ TSharedRef<SWidget> SDSMainMenu::BuildHome()
 			+ SHorizontalBox::Slot().FillWidth(1.f)
 			[ MakeField(NameBox, FText::FromString(Name), LOCTEXT("PseudoHint", "Ton pseudo")) ]
 		]
-		+ SVerticalBox::Slot().AutoHeight()[ DSUI::Button(LOCTEXT("Solo", "Jouer en solo"), FOnClicked::CreateLambda([this]() { CommitName(); if (Sessions.IsValid()) Sessions->PlaySolo(); return FReply::Handled(); }), DSUI::Green, 440.f, 24) ]
-		+ SVerticalBox::Slot().AutoHeight()[ DSUI::Button(LOCTEXT("Host", "Heberger une partie"), FOnClicked::CreateLambda([this]() { CommitName(); if (Sessions.IsValid()) Sessions->HostLAN(); return FReply::Handled(); }), FLinearColor(0.07f, 0.66f, 0.78f), 440.f, 24) ]
-		+ SVerticalBox::Slot().AutoHeight()[ DSUI::Button(LOCTEXT("Join", "Rejoindre une partie"), FOnClicked::CreateLambda([this]() { CommitName(); ShowPage(PageJoin); return FReply::Handled(); }), DSUI::Blue, 440.f, 24) ]
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).IsEnabled_Lambda([this]() { return CanPlay(); })[ DSUI::Button(LOCTEXT("Solo", "Jouer en solo"), FOnClicked::CreateLambda([this]() { CommitName(); if (Sessions.IsValid()) Sessions->PlaySolo(); return FReply::Handled(); }), DSUI::Green, 440.f, 24) ] ]
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).IsEnabled_Lambda([this]() { return CanPlay(); })[ DSUI::Button(LOCTEXT("Host", "Heberger une partie"), FOnClicked::CreateLambda([this]() { CommitName(); if (Sessions.IsValid()) Sessions->HostLAN(); return FReply::Handled(); }), FLinearColor(0.07f, 0.66f, 0.78f), 440.f, 24) ] ]
+		+ SVerticalBox::Slot().AutoHeight()[ SNew(SBox).IsEnabled_Lambda([this]() { return CanPlay(); })[ DSUI::Button(LOCTEXT("Join", "Rejoindre une partie"), FOnClicked::CreateLambda([this]() { CommitName(); ShowPage(PageJoin); return FReply::Handled(); }), DSUI::Blue, 440.f, 24) ] ]
 		+ SVerticalBox::Slot().AutoHeight()[ DSUI::Button(LOCTEXT("Options", "Options et commandes"), FOnClicked::CreateLambda([this]() { CommitName(); ShowPage(PageOptions); return FReply::Handled(); }), DSUI::Purple, 440.f, 20) ]
 		+ SVerticalBox::Slot().AutoHeight()[ DSUI::Button(LOCTEXT("Quit", "Quitter"), FOnClicked::CreateLambda([]() { if (GEngine && GEngine->GameViewport) UKismetSystemLibrary::QuitGame(GEngine->GameViewport->GetWorld(), nullptr, EQuitPreference::Quit, false); return FReply::Handled(); }), DSUI::Grey, 440.f, 20) ];
 }
