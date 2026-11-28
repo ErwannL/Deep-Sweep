@@ -105,34 +105,41 @@ for i in range(22):  # rochers isoles a l'interieur
     else:
         real(f"Rock{i}", "boulder_01", V(x, y, -20), rng.uniform(0.7, 1.4), R(0, rng.uniform(0, 360), 0), folder="Decor/Rocks")
 
-# ---------------------------------------------------------------- Coraux & algues
+# ---------------------------------------------------------------- Coraux & algues (modeles 3D generes par ds_corals.py)
 corals = [MI(f"MI_Coral{i}") for i in range(6)]
-for i in range(26):
+REEF = lambda n: unreal.load_asset(f"/Game/Meshes/Reef/SM_{n}")
+
+
+def reef(name, kind, loc, sc, mat, rot=None, collide=True, folder="Decor/Coral"):
+    act = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, rot or R(0, rng.uniform(0, 360), 0))
+    act.static_mesh_component.set_static_mesh(REEF(kind))
+    act.static_mesh_component.set_material(0, mat)
+    act.set_actor_scale3d(V(sc, sc, sc))
+    act.set_actor_label(name)
+    act.set_folder_path(folder)
+    if not collide:
+        act.static_mesh_component.set_collision_profile_name("NoCollision")
+    return act
+
+
+KINDS = [("Staghorn0", 1.6, 2.6, True), ("Staghorn1", 1.6, 2.6, True), ("Staghorn2", 1.6, 2.6, True),
+         ("Brain0", 0.8, 1.6, True), ("Brain1", 0.8, 1.6, True), ("Table0", 0.8, 1.4, True),
+         ("Fan0", 2.0, 3.2, False), ("Fan1", 2.0, 3.2, False), ("Tubes0", 0.9, 1.5, True), ("Anemone0", 1.4, 2.4, False)]
+for i in range(26):  # massifs coralliens
     x, y = rng.uniform(-3600, 3600), rng.uniform(-3600, 3600)
     if x < BASE_X + 1000 and abs(y) < 1800:
         continue
-    m = rng.choice(corals)
     for j in range(rng.randint(3, 6)):
-        ox, oy = rng.uniform(-120, 120), rng.uniform(-120, 120)
-        h = rng.uniform(1.2, 3.2)
-        kind = rng.random()
-        if kind < 0.45:   # cone (corail corne)
-            mesh(f"Coral{i}_{j}", "Cone", V(x + ox, y + oy, h * 50), V(0.5, 0.5, h), m, R(rng.uniform(-15, 15), rng.uniform(-15, 15), 0), folder="Decor/Coral")
-        elif kind < 0.8:  # tube + boule
-            mesh(f"Coral{i}_{j}", "Cylinder", V(x + ox, y + oy, h * 40), V(0.3, 0.3, h * 0.8), m, R(rng.uniform(-20, 20), 0, 0), folder="Decor/Coral")
-            mesh(f"Coral{i}_{j}b", "Sphere", V(x + ox, y + oy, h * 80), V(0.6, 0.6, 0.6), m, folder="Decor/Coral")
-        else:             # corail cerveau
-            s = rng.uniform(1, 1.8)
-            mesh(f"Coral{i}_{j}", "Sphere", V(x + ox, y + oy, s * 25), V(s, s, s * 0.7), m, folder="Decor/Coral")
+        kind, lo, hi, col = rng.choice(KINDS)
+        reef(f"Coral{i}_{j}", kind, V(x + rng.uniform(-160, 160), y + rng.uniform(-160, 160), -4), rng.uniform(lo, hi), rng.choice(corals), collide=col)
 kelp = MI("MI_Kelp")
-for i in range(40):  # algues hautes pres des bords
+for i in range(55):  # forets d'algues pres des bords
     a = rng.uniform(0, math.tau)
-    d = rng.uniform(2800, 3800)
+    d = rng.uniform(2700, 3900)
     x, y = math.cos(a) * d, math.sin(a) * d
     if x < BASE_X + 600:
         continue
-    h = rng.uniform(5, 12)
-    mesh(f"Kelp{i}", "Cylinder", V(x, y, h * 50), V(0.18, 0.35, h), kelp, R(rng.uniform(-6, 6), rng.uniform(-6, 6), rng.uniform(0, 360)), collide=False, folder="Decor/Kelp")
+    reef(f"Kelp{i}", f"Kelp{i % 2}", V(x, y, -5), rng.uniform(1.0, 2.2), kelp, collide=False, folder="Decor/Kelp")
 
 # ---------------------------------------------------------------- Base (emplacement)
 mesh("BasePad", "Cube", V(BASE_X, 0, 10), V(14, 34, 0.3), MI("MI_RockDark"), folder="Base")

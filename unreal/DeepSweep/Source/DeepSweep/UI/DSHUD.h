@@ -44,4 +44,9 @@ private:
 	void DrawObjectives(const ADSDiver* Me, const ADSGameState* GS);
 	void DrawBlockers(const ADSDiver* Me);
 	void DrawEndScreen();
+	/** Messages radio de Bob (lore) : briefing au debut puis a chaque palier de proprete. */
+	void DrawRadio(const ADSGameState* GS);
+	int32 RadioStep = -1;
+	float RadioTime = -99.f;
+	FString RadioText;
 };

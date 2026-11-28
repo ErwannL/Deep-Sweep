@@ -139,6 +139,7 @@ def color_material():
     """Objets : couleur du code couleur + metal/rugosite, avec un grain de surface (normal de roche tres attenue)."""
     mat = fresh("M_DSColor", unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("used_with_skeletal_mesh", True)
     col = vparam(mat, "Color", unreal.LinearColor(0.8, 0.8, 0.8, 1), -500, 0)
     MEL.connect_material_property(col, "", MP.MP_BASE_COLOR)
     MEL.connect_material_property(sparam(mat, "Roughness", 0.55, -500, 200), "", MP.MP_ROUGHNESS)

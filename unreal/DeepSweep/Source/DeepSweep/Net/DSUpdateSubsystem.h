@@ -4,7 +4,7 @@
 #include "DSUpdateSubsystem.generated.h"
 
 UENUM()
-enum class EDSUpdateState : uint8 { Checking, UpToDate, UpdateRequired, Offline };
+enum class EDSUpdateState : uint8 { Checking, UpToDate, UpdateRequired, Offline, Downloading, Installing, Failed };
 
 /**
  * Verifie au lancement la derniere version publiee sur GitHub (releases/latest).
@@ -20,7 +20,14 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 
 	EDSUpdateState GetState() const { return State; }
-	bool IsPlayBlocked() const { return State == EDSUpdateState::UpdateRequired; }
+	bool IsPlayBlocked() const { return State == EDSUpdateState::UpdateRequired || State >= EDSUpdateState::Downloading; }
+	/** Telecharge l'installateur dans le jeu (barre de progression), l'execute en silencieux puis ferme le jeu (il se relance tout seul). */
+	void StartInstall();
+	float GetProgress() const { return TotalBytes > 0 ? float(double(ReceivedBytes) / double(TotalBytes)) : 0.f; }
+	int64 GetReceivedBytes() const { return ReceivedBytes; }
+	int64 GetTotalBytes() const { return TotalBytes; }
+	const FString& GetReleaseNotes() const { return ReleaseNotes; }
+	const FString& GetError() const { return Error; }
 	FString GetLocalVersion() const;
 	const FString& GetLatestVersion() const { return LatestVersion; }
 	/** Lien direct vers l'installateur (ou la page de la release). */
@@ -38,4 +45,9 @@ private:
 	EDSUpdateState State = EDSUpdateState::Checking;
 	FString LatestVersion;
 	FString DownloadUrl;
+	FString InstallerUrl;
+	FString ReleaseNotes;
+	FString Error;
+	int64 TotalBytes = 0;
+	TAtomic<int64> ReceivedBytes{0};
 };

@@ -355,6 +355,42 @@ void ADSHUD::DrawEndScreen()
 	KeyPrompt('F', TEXT("Replonger"), W * 0.5f, H - 120 * S, 1.2f * S);
 }
 
+void ADSHUD::DrawRadio(const ADSGameState* GS)
+{
+	static const float Steps[] = { -1.f, 0.25f, 0.5f, 0.75f, 0.95f };
+	static const TCHAR* Lines[] = {
+		TEXT("BOB (radio) : Ici Bob, base du ponton. Bienvenue dans la Crique du Lagon, Sweepers. M. Abysso paie au kilo : ramenez tout au comptoir, et aspirez le reste."),
+		TEXT("BOB : 25 % ! Les premiers coraux reprennent des couleurs. Je n'avais pas vu de rose ici depuis 2031."),
+		TEXT("BOB : Moitie de la crique propre ! Les bancs de poissons reviennent. Attention, Grappin le poulpe adore ce qui brille..."),
+		TEXT("BOB : 75 % ! Mes capteurs detectent une raie manta. Marguerite est rentree a la maison."),
+		TEXT("BOB : Presque fini... Regardez au large. La baleine. Elle chante quand l'eau est claire."),
+	};
+	const float Clean = GS->GetCleanliness();
+	const float Now = GetWorld()->GetTimeSeconds();
+	int32 Reached = 0;
+	for (int32 i = 1; i < UE_ARRAY_COUNT(Steps); ++i) if (Clean >= Steps[i]) Reached = i;
+	if (RadioStep < 0) { RadioStep = Reached; RadioText = Lines[Reached == 0 ? 0 : Reached]; RadioTime = Now + 2.f; }
+	else if (Reached > RadioStep) { RadioStep = Reached; RadioText = Lines[Reached]; RadioTime = Now; }
+	const float Age = Now - RadioTime;
+	if (Age < 0.f || Age > 11.f) return;
+	const float A = FMath::Clamp(FMath::Min(Age * 3.f, (11.f - Age) * 1.5f), 0.f, 1.f);
+	const float W = 760 * S, X = 30 * S, Y = Canvas->ClipY - 230 * S;
+	DrawRect(FLinearColor(0.f, 0.05f, 0.1f, 0.78f * A), X, Y, W, 110 * S);
+	DrawRect(FLinearColor(1.f, 0.75f, 0.2f, A), X, Y, 6 * S, 110 * S);
+	// texte en 2-3 lignes (coupe sur les espaces)
+	TArray<FString> Words;
+	RadioText.ParseIntoArray(Words, TEXT(" "));
+	FString Line;
+	float LY = Y + 10 * S;
+	for (const FString& Wd : Words)
+	{
+		const FString Try = Line.IsEmpty() ? Wd : Line + TEXT(" ") + Wd;
+		if (TextWidth(Try, 1.05f * S) > W - 40 * S) { Label(Line, X + 22 * S, LY, FLinearColor(1, 1, 1, A), 1.05f * S); LY += 30 * S; Line = Wd; }
+		else Line = Try;
+	}
+	if (!Line.IsEmpty()) Label(Line, X + 22 * S, LY, FLinearColor(1, 1, 1, A), 1.05f * S);
+}
+
 // ------------------------------------------------------------------
 
 void ADSHUD::DrawHUD()
@@ -378,6 +414,7 @@ void ADSHUD::DrawHUD()
 				Label(It->GetPlayerState()->GetPlayerName(), P.X, P.Y, ADSDiver::GetPlayerColor(It->ColorIndex), 1.1f * S, true);
 		}
 	DrawTopBar(GS);
+	DrawRadio(GS);
 	if (!Me) return;
 	DrawObjectives(Me, GS);
 	DrawBlockers(Me);

@@ -43,7 +43,9 @@ private:
 	TSharedRef<SWidget> BuildHome();
 	TSharedRef<SWidget> BuildJoin();
 	TSharedRef<SWidget> BuildOptions();
-	TSharedRef<SWidget> BuildUpdateBanner();
+	TSharedRef<SWidget> BuildUpdateModal();
+	TSharedRef<SWidget> BuildLore();
+	FSlateBrush LogoBrush;
 	bool CanPlay() const;
 };
 
