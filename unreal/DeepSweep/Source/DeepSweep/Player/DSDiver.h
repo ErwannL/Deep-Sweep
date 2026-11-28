@@ -12,6 +12,8 @@ class ADSPickup;
 class UDSGrabComponent;
 class ADSVacuumNozzle;
 class ADSGiantPickup;
+class USkeletalMeshComponent;
+class UAnimSequence;
 struct FInputActionValue;
 
 /** Plongeur : nage arcade 6 axes (mode Flying du CharacterMovement, predit et replique nativement). */
@@ -72,6 +74,17 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> EyeR;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> TankMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ClawMesh;
+	/** Personnage riggé (Quaternius, CC0) avec animations de nage. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> Skin;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Collar;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> AnimSwim;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> AnimIdle;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> AnimPush;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> AnimHit;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> AnimDance;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> CurrentAnim;
+	void UpdateSkinAnimation();
+	void AttachGearToBones();
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDSGrabComponent> Grab;
 
 	// Enhanced Input cree a l'execution : pas d'asset binaire a maintenir.

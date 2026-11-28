@@ -311,7 +311,29 @@ def outline_material():
     return finish(mat)
 
 
+def glass_material():
+    mat = fresh("M_DSGlass", unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    MEL.connect_material_property(vparam(mat, "Color", unreal.LinearColor(0.75, 0.92, 1.0, 1), -500, -100), "", MP.MP_BASE_COLOR)
+    MEL.connect_material_property(const(mat, 0.05, -500, 50), "", MP.MP_ROUGHNESS)
+    MEL.connect_material_property(const(mat, 0.0, -500, 120), "", MP.MP_METALLIC)
+    MEL.connect_material_property(const(mat, 1.0, -500, 180), "", MP.MP_SPECULAR)
+    fres = expr(mat, unreal.MaterialExpressionFresnel, -700, 250, exponent=3.0, base_reflect_fraction=0.04)
+    op = expr(mat, unreal.MaterialExpressionAdd, -350, 250)
+    MEL.connect_material_expressions(fres, "", op, "A")
+    MEL.connect_material_expressions(const(mat, 0.08, -600, 350), "", op, "B")
+    MEL.connect_material_property(op, "", MP.MP_OPACITY)
+    rim = expr(mat, unreal.MaterialExpressionMultiply, -350, 400)
+    MEL.connect_material_expressions(fres, "", rim, "A")
+    MEL.connect_material_expressions(const(mat, 0.6, -600, 450), "", rim, "B")
+    MEL.connect_material_property(rim, "", MP.MP_EMISSIVE_COLOR)
+    return finish(mat)
+
+
 mpc = make_mpc()
+glass_material()
 outline_material()
 light_ray_material()
 color_material()

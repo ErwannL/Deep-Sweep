@@ -51,6 +51,7 @@ ADSUpgradePad::ADSUpgradePad()
 void ADSUpgradePad::BeginPlay()
 {
 	Super::BeginPlay();
+	if (IconMesh) { Icon->SetStaticMesh(IconMesh); Icon->SetRelativeScale3D(FVector(IconScale)); Icon->EmptyOverrideMaterials(); }
 	ShownState = -1;
 }
 
@@ -121,7 +122,8 @@ void ADSUpgradePad::Tick(float DeltaSeconds)
 	                      : FText::Format(LOCTEXT("PadLabel", "{0}\n{1} credits"), Title, Cost));
 	Label->SetTextRenderColor(bOwned ? FColor(150, 150, 150) : bAfford ? FColor(255, 230, 120) : FColor(200, 170, 220));
 	const FLinearColor DiscCol = bOwned ? FLinearColor(0.25f, 0.25f, 0.27f) : bAfford ? FLinearColor(0.83f, 0.42f, 1.f) : FLinearColor(0.42f, 0.23f, 0.5f);
-	for (UStaticMeshComponent* C : { Disc.Get(), Icon.Get() })
+	for (UStaticMeshComponent* C : { Disc.Get(), IconMesh ? nullptr : Icon.Get() })
+	if (C)
 		if (UMaterialInstanceDynamic* MID = C->CreateDynamicMaterialInstance(0, UDSPickupSubsystem::GetColorMaterial()))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), DiscCol);

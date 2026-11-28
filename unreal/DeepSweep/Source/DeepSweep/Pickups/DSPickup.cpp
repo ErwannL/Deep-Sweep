@@ -86,6 +86,7 @@ void ADSPickup::ApplyType()
 	Mesh->SetWorldScale3D(Type->MeshScale);
 	Mesh->SetMassOverrideInKg(NAME_None, Type->MassKg, true);
 	Buoyancy->Sink = Type->Sink;
+	if (Type->bUseMeshMaterials) { Mesh->EmptyOverrideMaterials(); return; }
 	for (int32 Slot = 0; Slot < FMath::Max(1, Mesh->GetNumMaterials()); ++Slot)
 	if (UMaterialInstanceDynamic* MID = Mesh->CreateDynamicMaterialInstance(Slot, UDSPickupSubsystem::GetColorMaterial()))
 	{

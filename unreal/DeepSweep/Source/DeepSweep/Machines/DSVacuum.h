@@ -51,6 +51,8 @@ public:
 	bool IsLeverManned() const;
 	UPROPERTY(EditAnywhere, Category = "Vacuum") TObjectPtr<AActor> LeverActor;
 	UPROPERTY(EditAnywhere, Category = "Vacuum") TObjectPtr<AActor> ConsoleActor;
+	/** Masque la cuve en formes de base (vrai reservoir pose par la carte). */
+	UPROPERTY(EditAnywhere, Category = "Vacuum") bool bHideBaseVisual = false;
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

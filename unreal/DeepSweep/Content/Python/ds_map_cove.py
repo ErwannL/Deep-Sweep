@@ -67,21 +67,43 @@ for i, (loc, sc) in enumerate([(V(ARENA + 50, 0, 1000), V(1, 84, 22)), (V(-ARENA
     w.static_mesh_component.set_cast_shadow(False)
     w.static_mesh_component.set_visibility(False)
 
-# ---------------------------------------------------------------- Rochers
-rock_mats = [MI("MI_Rock"), MI("MI_RockDark")]
-for i in range(46):  # anneau autour de l'arene (comme le prototype)
-    a = i / 46 * math.tau + rng.uniform(-0.05, 0.05)
-    d = ARENA + rng.uniform(100, 700)
-    s = rng.uniform(4, 9)
-    mesh(f"RockRing{i}", "Sphere", V(math.cos(a) * d, math.sin(a) * d, s * 15), V(s, s * rng.uniform(0.7, 1.2), s * rng.uniform(0.6, 1.1)),
-         rng.choice(rock_mats), R(rng.uniform(-20, 20), rng.uniform(-20, 20), rng.uniform(0, 360)), folder="Decor/Rocks")
-for i in range(18):  # rochers isoles a l'interieur
+# ---------------------------------------------------------------- Rochers (vrais modeles Poly Haven, CC0)
+def model(mid):
+    return unreal.load_asset(f"/Game/Models/{mid}/{mid}_1k")
+
+
+def real(name, mid, loc, scale, rot=R(0, 0, 0), collide=True, folder="Decor"):
+    m = model(mid)
+    if not m:
+        unreal.log_warning(f"modele manquant : {mid}")
+        return None
+    act = eas.spawn_actor_from_class(unreal.StaticMeshActor, loc, rot)
+    act.static_mesh_component.set_static_mesh(m)
+    act.set_actor_scale3d(V(scale, scale, scale) if isinstance(scale, (int, float)) else scale)
+    act.set_actor_label(name)
+    act.set_folder_path(folder)
+    if not collide:
+        act.static_mesh_component.set_collision_profile_name("NoCollision")
+    return act
+
+
+ring_models = ["boulder_01", "namaqualand_boulder_02", "boulder_01", "rock_moss_set_01"]
+for i in range(40):  # anneau de gros rochers autour de l'arene
+    a_ = i / 40 * math.tau + rng.uniform(-0.05, 0.05)
+    d = ARENA + rng.uniform(150, 700)
+    mid = ring_models[i % len(ring_models)]
+    sc = rng.uniform(0.5, 0.9) if mid == "rock_moss_set_01" else rng.uniform(2.2, 4.5)
+    real(f"RockRing{i}", mid, V(math.cos(a_) * d, math.sin(a_) * d, -40), sc, R(0, rng.uniform(0, 360), 0), folder="Decor/Rocks")
+for i, (x, y, yaw) in enumerate([(4400, 0, 90), (0, 4500, 0), (0, -4500, 180)]):  # dalles rocheuses au-dela des bords
+    real(f"RockShelf{i}", "coast_rocks_01" if i % 2 == 0 else "coast_rocks_02", V(x, y, -120), 0.55, R(0, yaw, 0), folder="Decor/Rocks")
+for i in range(22):  # rochers isoles a l'interieur
     x, y = rng.uniform(-3600, 3600), rng.uniform(-3600, 3600)
     if x < BASE_X + 1000 and abs(y) < 1800:
         continue
-    s = rng.uniform(1.5, 3.5)
-    mesh(f"Rock{i}", "Sphere", V(x, y, s * 25), V(s, s * rng.uniform(0.6, 1.3), s * 0.7), rng.choice(rock_mats),
-         R(rng.uniform(-25, 25), 0, rng.uniform(0, 360)), folder="Decor/Rocks")
+    if rng.random() < 0.6:
+        real(f"Rock{i}", "rock_07", V(x, y, 0), rng.uniform(7, 15), R(rng.uniform(-10, 10), rng.uniform(0, 360), 0), folder="Decor/Rocks")
+    else:
+        real(f"Rock{i}", "boulder_01", V(x, y, -20), rng.uniform(0.7, 1.4), R(0, rng.uniform(0, 360), 0), folder="Decor/Rocks")
 
 # ---------------------------------------------------------------- Coraux & algues
 corals = [MI(f"MI_Coral{i}") for i in range(6)]
@@ -139,6 +161,24 @@ for i in range(16):
     r = mesh(f"LightRay{i}", "Cone", V(x, y, SURFACE_Z - 1000), V(w, w * rng.uniform(0.6, 1), 20), ray_mat,
              R(rng.uniform(-14, -8), 0, 35), collide=False, folder="Decor/LightRays")
     r.static_mesh_component.set_cast_shadow(False)
+
+# ---------------------------------------------------------------- Decor reel : epave, bouees, coquillages, caisses
+wreck = eas.spawn_actor_from_class(unreal.SkeletalMeshActor, V(3300, 3000, -150), R(-8, 35, 18))
+wreck.skeletal_mesh_component.set_skinned_asset_and_update(unreal.load_asset("/Game/Models/ship_pinnace/ship_pinnace_1k"))
+wreck.set_actor_scale3d(V(0.32, 0.32, 0.32))
+wreck.set_actor_label("Wreck_Pinnace")
+wreck.set_folder_path("Decor/Wreck")
+for i in range(16):
+    x, y = rng.uniform(-3500, 3600), rng.uniform(-3500, 3500)
+    real(f"Shell{i}", "lambis_shell", V(x, y, 8), rng.uniform(4, 7), R(rng.uniform(-20, 20), rng.uniform(0, 360), 0), collide=False, folder="Decor/Shells")
+for i, (x, y) in enumerate([(BASE_X - 300, 1900), (BASE_X - 450, 2050), (BASE_X + 500, -2300)]):
+    real(f"Crate{i}", "plastic_crate_01", V(x, y, 13), 2.2, R(0, rng.uniform(0, 360), 0), folder="Decor/Base")
+for i, (x, y) in enumerate([(BASE_X - 150, 2200), (BASE_X + 650, 2000)]):
+    real(f"TrashBag{i}", "trashbag", V(x, y, 0), 1.8, R(0, rng.uniform(0, 360), 0), folder="Decor/Base")
+real("MilitaryCrate", "old_military_crate", V(BASE_X - 700, 2300, 15), 1.6, R(0, 20, 0), folder="Decor/Base")
+real("Lifebuoy0", "lifebuoy", V(BASE_X + 300, 1900, 300), 2.0, R(0, 0, 70), collide=False, folder="Decor/Base")
+for i, (x, y) in enumerate([(-1500, 3200), (1800, -3400), (2600, 600)]):
+    real(f"Buoy{i}", "ocean_buoy", V(x, y, SURFACE_Z - 260), 1.4, R(rng.uniform(-8, 8), 0, rng.uniform(-8, 8)), collide=False, folder="Decor/Buoys")
 
 # ---------------------------------------------------------------- Lumiere & atmosphere sous-marine
 sun = eas.spawn_actor_from_class(unreal.DirectionalLight, V(0, 0, 3000), R(0, -62, 35))
@@ -206,6 +246,8 @@ pm.set_editor_property("surface_z", SURFACE_Z - 100)
 # ---------------------------------------------------------------- Base : comptoir (prototype : x=+14, z=30)
 counter = eas.spawn_actor_from_class(unreal.DSCounter, V(BASE_X + 200, 1400, 0), R(0, 180, 0))
 counter.set_actor_label("Counter")
+counter.set_editor_property("hide_base_visual", True)
+real("Counter_Model", "metal_tool_chest", V(BASE_X + 200, 1400, 0), V(5.6, 9.4, 3.6), R(0, 90, 0), folder="Base")
 counter.set_folder_path("Base")
 
 # ---------------------------------------------------------------- Base : aspirateur a 2 postes (prototype : cuve x=-14)
@@ -214,6 +256,9 @@ noz.set_actor_label("VacuumNozzle")
 noz.set_folder_path("Base/Vacuum")
 vac = eas.spawn_actor_from_class(unreal.DSVacuum, V(BASE_X + 200, -1400, 0), R(0, 0, 0))
 vac.set_actor_label("Vacuum")
+vac.set_editor_property("hide_base_visual", True)
+real("Vacuum_Tank", "propane_tank", V(BASE_X + 200, -1400, 0), V(11, 11, 7.5), folder="Base/Vacuum")
+real("Vacuum_Compressor", "old_military_compressor", V(BASE_X - 80, -1800, 0), 1.6, R(0, 90, 0), folder="Base/Vacuum")
 vac.set_folder_path("Base/Vacuum")
 vac.set_editor_property("nozzle", noz)
 lever = eas.spawn_actor_from_class(unreal.DSVacuumLever, V(BASE_X - 50, -1050, 0), R(0, 0, 0))
@@ -222,6 +267,8 @@ lever.set_folder_path("Base/Vacuum")
 lever.set_editor_property("vacuum", vac)
 cons = eas.spawn_actor_from_class(unreal.DSVacuumConsole, V(BASE_X - 200, -1750, 0), R(0, 0, 0))
 cons.set_actor_label("VacuumConsole")
+cons.set_editor_property("hide_base_visual", True)
+real("Console_Model", "metal_tool_chest", V(BASE_X - 200, -1750, 0), 1.7, R(0, 0, 0), folder="Base/Vacuum")
 cons.set_folder_path("Base/Vacuum")
 cons.set_editor_property("vacuum", vac)
 vac.set_editor_property("lever_actor", lever)
@@ -246,6 +293,8 @@ chest.set_editor_property("display_name", "Coffre")
 chest.set_editor_property("shape", unreal.DSGiantShape.CHEST)
 chest.set_editor_property("value", 300)
 chest.set_editor_property("color", unreal.LinearColor(0.55, 0.32, 0.12, 1))
+chest.set_editor_property("display_mesh", model("treasure_chest"))
+chest.set_editor_property("display_scale", V(3.1, 3.1, 3.1))
 statue = eas.spawn_actor_from_class(unreal.DSGiantPickup, V(3000, -2800, 225), R(0, 0, 0))
 statue.set_actor_label("Giant_Statue")
 statue.set_folder_path("Gameplay/Giants")
@@ -253,6 +302,8 @@ statue.set_editor_property("display_name", "Statue")
 statue.set_editor_property("shape", unreal.DSGiantShape.STATUE)
 statue.set_editor_property("value", 600)
 statue.set_editor_property("color", unreal.LinearColor(0.85, 0.83, 0.77, 1))
+statue.set_editor_property("display_mesh", model("bronze_whale_statue"))
+statue.set_editor_property("display_scale", V(3.0, 3.0, 3.0))
 
 # ---------------------------------------------------------------- Boutique : 5 ameliorations
 UPGRADES = [
@@ -270,6 +321,9 @@ for i, (up, title, desc, cost) in enumerate(UPGRADES):
     pad.set_editor_property("title", title)
     pad.set_editor_property("description", desc)
     pad.set_editor_property("cost", cost)
+    icon, isc = [("trashbag", 1.6), ("metal_jerrycan", 2.2), ("propane_tank", 2.2), ("plastic_crate_01", 2.6), ("lifebuoy", 1.4)][i]
+    pad.set_editor_property("icon_mesh", model(icon))
+    pad.set_editor_property("icon_scale", isc)
 
 # ---------------------------------------------------------------- Evenement : poulpe voleur + Bob le robot
 octo = eas.spawn_actor_from_class(unreal.DSOctopus, V(3900, 0, 180), R(0, 180, 0))
@@ -279,6 +333,28 @@ bob = eas.spawn_actor_from_class(unreal.DSBobRobot, V(BASE_X - 50, -1250, 0), R(
 bob.set_actor_label("BobRobot")
 bob.set_folder_path("Base/Vacuum")
 bob.set_editor_property("vacuum", vac)
+
+# ---------------------------------------------------------------- Poissons animes (Quaternius, CC0)
+def fish(name, folder, mesh_name, anim_name, center, count, scale, radius, speed, spread, yaw=-90.0):
+    f = eas.spawn_actor_from_class(unreal.DSFishSchool, center)
+    f.set_actor_label(name)
+    f.set_folder_path("Life")
+    f.set_editor_property("fish_mesh", unreal.load_asset(f"/Game/Models/Fish/{folder}/{mesh_name}"))
+    f.set_editor_property("swim_anim", unreal.load_asset(f"/Game/Models/Fish/{folder}/{anim_name}"))
+    f.set_editor_property("count", count)
+    f.set_editor_property("fish_scale", scale)
+    f.set_editor_property("radius", unreal.Vector2D(*radius))
+    f.set_editor_property("speed", speed)
+    f.set_editor_property("spread", spread)
+    f.set_editor_property("yaw_offset", yaw)
+
+
+fish("School_Fish1", "Fish1", "Fish1", "Fish1_Anim", V(800, -600, 700), 10, 0.16, (1800, 1300), 380, 260)
+fish("School_Fish2", "Fish2", "Fish2", "Fish2_Anim", V(-200, 1800, 450), 12, 0.2, (1200, 900), 320, 220)
+fish("School_Fish3", "Fish3", "Fish3", "Fish3_Anim", V(1800, -1800, 1100), 14, 0.22, (900, 1400), 300, 300)
+fish("Manta", "Mantaray", "Manta_ray", "Manta_ray_Anim", V(0, 0, 1400), 1, 0.3, (2600, 2200), 260, 0)
+fish("Shark", "Shark", "Shark", "Shark_Anim", V(500, 500, 1700), 1, 0.28, (5200, 4800), 420, 0)
+fish("Whale", "Whale", "Whale", "Whale_Anim", V(0, 0, 2600), 1, 0.45, (9000, 8000), 300, 0)
 
 # ---------------------------------------------------------------- Ambiance sale -> coloree (proprete)
 amb = eas.spawn_actor_from_class(unreal.DSAmbienceController, V(0, 0, 0))

@@ -1,6 +1,9 @@
 ﻿#include "Player/DSDiver.h"
 #include "DeepSweep.h"
 #include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Core/DSGameState.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -137,6 +140,35 @@ ADSDiver::ADSDiver(const FObjectInitializer& OI) : Super(OI)
 	EyeR       = MakePart(TEXT("EyeR"),   Sphere.Object,   FVector(52, 13, 55),  FVector(0.12f, 0.12f, 0.16f));
 	ClawMesh   = MakePart(TEXT("Claw"),   Cylinder.Object, FVector(45, 38, -15), FVector(0.12f, 0.12f, 0.55f));
 	ClawMesh->SetRelativeRotation(FRotator(-70.f, 0.f, 0.f));
+	Collar = MakePart(TEXT("Collar"), Cylinder.Object, FVector(0, 0, 40), FVector(0.42f, 0.42f, 0.08f));
+
+	// Vrai personnage (Quaternius Universal Base Characters) + animations (Universal Animation Library)
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> SkinMesh(TEXT("/Game/Models/Characters/Diver/Superhero_Male_FullBody.Superhero_Male_FullBody"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> ASwim(TEXT("/Game/Models/Characters/Anims/Swim_Fwd_Loop.Swim_Fwd_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AIdle(TEXT("/Game/Models/Characters/Anims/Swim_Idle_Loop.Swim_Idle_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> APush(TEXT("/Game/Models/Characters/Anims/Push_Loop.Push_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AHit(TEXT("/Game/Models/Characters/Anims/Hit_Chest.Hit_Chest"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> ADance(TEXT("/Game/Models/Characters/Anims/Dance_Loop.Dance_Loop"));
+	AnimSwim = ASwim.Object; AnimIdle = AIdle.Object; AnimPush = APush.Object; AnimHit = AHit.Object; AnimDance = ADance.Object;
+	Skin = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Skin"));
+	Skin->SetupAttachment(VisualRoot);
+	Skin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Skin->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+	Skin->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	Skin->SetRelativeScale3D(FVector(0.95f));
+	Skin->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+	if (SkinMesh.Succeeded())
+	{
+		Skin->SetSkeletalMesh(SkinMesh.Object);
+		// Le corps en formes simples devient inutile : on garde casque (bulle), bouteille, col et pince.
+		BodyMesh->SetVisibility(false);
+		VisorMesh->SetVisibility(false);
+		EyeL->SetVisibility(false);
+		EyeR->SetVisibility(false);
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> Glass(TEXT("/Game/Materials/M_DSGlass.M_DSGlass"));
+		if (Glass.Succeeded()) HelmetMesh->SetMaterial(0, Glass.Object);
+		ClawMesh->SetVisibility(false); // le personnage a de vraies mains
+	}
 
 	Grab = CreateDefaultSubobject<UDSGrabComponent>(TEXT("Grab"));
 }
@@ -166,8 +198,25 @@ void ADSDiver::ApplyColor()
 			MID->SetVectorParameterValue(TEXT("Color"), Col);
 	};
 	Tint(BodyMesh, GetPlayerColor(ColorIndex));
-	Tint(TankMesh, FLinearColor(0.9f, 0.9f, 0.2f));
-	Tint(HelmetMesh, FLinearColor(0.85f, 0.85f, 0.88f));
+	Tint(TankMesh, Skin && Skin->GetSkeletalMeshAsset() ? GetPlayerColor(ColorIndex) : FLinearColor(0.9f, 0.9f, 0.2f));
+	Tint(Collar, FLinearColor(1.f, 0.72f, 0.2f));
+	// Combinaison de plongee (neoprene) a la couleur du joueur sur le personnage ; les yeux gardent leur materiau
+	if (Skin && Skin->GetSkeletalMeshAsset())
+	{
+		const TArray<FName> Slots = Skin->GetMaterialSlotNames();
+		for (int32 i = 0; i < Skin->GetNumMaterials(); ++i)
+		{
+			const FString N = Slots.IsValidIndex(i) ? Slots[i].ToString().ToLower() : FString();
+			if (N.Contains(TEXT("eye"))) continue;
+			if (UMaterialInstanceDynamic* MID = Skin->CreateDynamicMaterialInstance(i, UDSPickupSubsystem::GetColorMaterial()))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), GetPlayerColor(ColorIndex) * 0.55f);
+				MID->SetScalarParameterValue(TEXT("Roughness"), 0.38f);
+				MID->SetScalarParameterValue(TEXT("Emissive"), 0.04f);
+			}
+		}
+	}
+	if (!(Skin && Skin->GetSkeletalMeshAsset())) Tint(HelmetMesh, FLinearColor(0.85f, 0.85f, 0.88f));
 	Tint(VisorMesh, FLinearColor(0.02f, 0.08f, 0.12f));
 	Tint(EyeL, FLinearColor::White);
 	Tint(EyeR, FLinearColor::White);
@@ -179,6 +228,53 @@ void ADSDiver::BeginPlay()
 	Super::BeginPlay();
 	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 	ApplyColor();
+	AttachGearToBones();
+	UpdateSkinAnimation();
+}
+
+void ADSDiver::AttachGearToBones()
+{
+	if (!Skin || !Skin->GetSkeletalMeshAsset()) return;
+	// Cherche les os de la tete et du dos par leur nom (rig Quaternius)
+	FName Head, Chest;
+	for (const FName& B : TArray<FName>(Skin->GetAllSocketNames()))
+	{
+		const FString N = B.ToString().ToLower();
+		if (Head.IsNone() && N.Contains(TEXT("head")) && !N.Contains(TEXT("end"))) Head = B;
+		if (Chest.IsNone() && (N.Contains(TEXT("spine03")) || N.Contains(TEXT("spine_03")) || N.Contains(TEXT("chest")) || N.Contains(TEXT("upperchest")))) Chest = B;
+	}
+	if (Chest.IsNone()) for (const FName& B : TArray<FName>(Skin->GetAllSocketNames())) if (B.ToString().ToLower().Contains(TEXT("spine"))) Chest = B;
+	if (!Head.IsNone())
+	{
+		HelmetMesh->AttachToComponent(Skin, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Head);
+		HelmetMesh->SetRelativeLocation(FVector(0.f, 0.f, 10.f));
+		HelmetMesh->SetWorldScale3D(FVector(0.5f));
+		Collar->AttachToComponent(Skin, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Head);
+		Collar->SetRelativeLocation(FVector(0.f, 0.f, -8.f));
+		Collar->SetWorldScale3D(FVector(0.36f, 0.36f, 0.06f));
+	}
+	if (!Chest.IsNone())
+	{
+		TankMesh->AttachToComponent(Skin, FAttachmentTransformRules::SnapToTargetNotIncludingScale, Chest);
+		TankMesh->SetRelativeLocation(FVector(0.f, -22.f, 0.f));
+		TankMesh->SetWorldScale3D(FVector(0.26f, 0.26f, 0.55f));
+	}
+}
+
+void ADSDiver::UpdateSkinAnimation()
+{
+	if (!Skin || !Skin->GetSkeletalMeshAsset()) return;
+	UAnimSequence* Want = GetVelocity().Size() > 160.f ? AnimSwim : AnimIdle;
+	if (CarryingGiant) Want = AnimPush;
+	if (IsStunned()) Want = AnimHit;
+	if (const ADSGameState* GS = GetWorld()->GetGameState<ADSGameState>(); GS && GS->IsMatchOver()) Want = AnimDance;
+	if (Want && Want != CurrentAnim)
+	{
+		CurrentAnim = Want;
+		Skin->PlayAnimation(Want, Want != AnimHit);
+	}
+	if (Want == AnimSwim) Skin->SetPlayRate(FMath::Clamp(GetVelocity().Size() / 600.f, 0.6f, 1.6f));
+	else Skin->SetPlayRate(1.f);
 }
 
 void ADSDiver::BuildInput()
@@ -779,6 +875,8 @@ void ADSDiver::Tick(float DeltaSeconds)
 		BubbleTimer = Speed > 500.f ? 0.25f : FMath::FRandRange(1.4f, 2.4f);
 		ADSFXBurst::Play(this, EDSFX::Bubbles, GetActorLocation() + GetActorForwardVector() * 30.f + FVector(0, 0, 70.f), Speed > 500.f ? 0.35f : 0.25f);
 	}
+
+	UpdateSkinAnimation();
 
 	// Cosmetique : inclinaison vers la direction de nage + leger flottement
 	BobTime += DeltaSeconds;

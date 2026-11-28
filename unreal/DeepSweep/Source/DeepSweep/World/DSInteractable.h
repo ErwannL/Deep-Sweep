@@ -28,6 +28,9 @@ public:
 	virtual FText GetStationLabel() const { return FText::GetEmpty(); }
 	UPROPERTY(EditAnywhere, Category = "Interact") float LabelHeight = 300.f;
 	UPROPERTY(EditAnywhere, Category = "Interact") FLinearColor LabelColor = FLinearColor(0.05f, 0.25f, 0.4f);
+	/** Masque les formes de base (un vrai modele 3D est pose a la place par la carte). */
+	UPROPERTY(EditAnywhere, Category = "Interact") bool bHideBaseVisual = false;
+	virtual void BeginPlay() override;
 	/** Serveur. */
 	virtual void Interact(ADSDiver* Diver) {}
 

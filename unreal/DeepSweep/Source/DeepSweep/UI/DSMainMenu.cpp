@@ -1,4 +1,4 @@
-#include "UI/DSMainMenu.h"
+﻿#include "UI/DSMainMenu.h"
 #include "UI/DSUIStyle.h"
 #include "Net/DSSessionSubsystem.h"
 #include "Core/DSUserSettings.h"
@@ -67,7 +67,7 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 			[ SNew(SBox).WidthOverride(560.f)[ SNew(STextBlock).Text(this, &SDSMainMenu::GetStatus).ColorAndOpacity(this, &SDSMainMenu::GetStatusColor).Font(DSUI::Font(16)).AutoWrapText(true) ] ]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(30.f)
-		[ SNew(STextBlock).Text(LOCTEXT("Ver", "v0.3  -  1 a 4 plongeurs  -  Hamachi : rejoins avec l'IP 25.x.x.x de l'hote")).Font(DSUI::Font(13, false)).ColorAndOpacity(FLinearColor(1, 1, 1, 0.6f)) ]
+		[ SNew(STextBlock).Text(LOCTEXT("Ver", "v0.4  -  1 a 4 plongeurs  -  Hamachi : rejoins avec l'IP 25.x.x.x de l'hote")).Font(DSUI::Font(13, false)).ColorAndOpacity(FLinearColor(1, 1, 1, 0.6f)) ]
 	];
 	Refresh();
 }

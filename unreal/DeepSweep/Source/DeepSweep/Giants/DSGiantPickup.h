@@ -23,6 +23,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Giant") EDSGiantShape Shape = EDSGiantShape::Chest;
 	UPROPERTY(EditAnywhere, Category = "Giant") int32 Value = 300;
 	UPROPERTY(EditAnywhere, Category = "Giant") FLinearColor Color = FLinearColor(0.55f, 0.32f, 0.12f);
+	/** Vrai modele 3D (remplace la forme de base si renseigne). */
+	UPROPERTY(EditAnywhere, Category = "Giant") TObjectPtr<UStaticMesh> DisplayMesh;
+	UPROPERTY(EditAnywhere, Category = "Giant") FVector DisplayScale = FVector(3.f);
 
 	UDSCarryComponent* GetCarry() const { return Carry; }
 

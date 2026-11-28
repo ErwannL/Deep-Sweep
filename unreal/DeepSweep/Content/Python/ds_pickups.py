@@ -32,8 +32,14 @@ for (name, cat, shape, scale, color, emi, value, kg, sink, radius, count, fragil
         f = unreal.DataAssetFactory()
         f.set_editor_property("data_asset_class", unreal.DSPickupData)
         da = tools.create_asset(f"DA_{name}", FOLDER, unreal.DSPickupData, f)
+    REAL = {"Canette": ("can_rusted", 3.4), "Bouteille": ("plastic_bottle_gallon", 2.6), "Ferraille": ("rusted_wheel_rim_01", 2.2),
+            "Pneu": ("old_tyre", 2.0), "Caddie": ("industrial_storage_cart", 1.0), "Vase": ("antique_ceramic_vase_01", 2.4)}
+    real_path = f"/Game/Models/{REAL[name][0]}/{REAL[name][0]}_1k"
     built = f"/Game/Meshes/Pickups/SM_{name}"
-    if EAL.does_asset_exist(built):
+    use_real = EAL.does_asset_exist(real_path)
+    if use_real:
+        mesh_asset, scale = unreal.load_asset(real_path), V(REAL[name][1], REAL[name][1], REAL[name][1])
+    elif EAL.does_asset_exist(built):
         mesh_asset, scale = unreal.load_asset(built), V(1, 1, 1)
     else:
         mesh_asset = mesh(shape)
@@ -45,6 +51,7 @@ for (name, cat, shape, scale, color, emi, value, kg, sink, radius, count, fragil
                     "Caddie": (0.9, 0.35), "Vase": (0.5, 0.22)}[name]
     da.set_editor_property("metallic", metal)
     da.set_editor_property("roughness", rough)
+    da.set_editor_property("use_mesh_materials", use_real)
     EAL.save_loaded_asset(da)
 
 total = sum(t[10] for t in TYPES)

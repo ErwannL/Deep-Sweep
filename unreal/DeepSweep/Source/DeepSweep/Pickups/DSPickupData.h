@@ -31,6 +31,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual") float Emissive = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual") float Metallic = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual") float Roughness = 0.5f;
+	/** Vrai modele 3D : garder ses propres materiaux (pas de couleur unie). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visual") bool bUseMeshMaterials = false;
 
 	/** Valeur de vente (credits). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Economy") int32 Value = 1;

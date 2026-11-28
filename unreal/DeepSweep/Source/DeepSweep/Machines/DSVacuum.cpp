@@ -84,6 +84,7 @@ void ADSVacuum::BeginPlay()
 	Tint(TankMesh, FLinearColor(0.9f, 0.15f, 0.12f));
 	Tint(TankRing, FLinearColor(1.f, 0.85f, 0.2f));
 	Tint(Hose, FLinearColor(1.f, 0.55f, 0.1f));
+	if (bHideBaseVisual) { TankMesh->SetVisibility(false, false); TankRing->SetVisibility(false, false); }
 	if (Nozzle)
 	{
 		Nozzle->Vacuum = this;

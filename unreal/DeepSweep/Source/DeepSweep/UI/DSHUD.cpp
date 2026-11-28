@@ -1,6 +1,7 @@
 ﻿#include "UI/DSHUD.h"
 #include "Core/DSGameState.h"
 #include "Core/DSPlayerState.h"
+#include "GameFramework/PlayerState.h"
 #include "Player/DSDiver.h"
 #include "Player/DSGrabComponent.h"
 #include "Pickups/DSPickup.h"
@@ -368,6 +369,14 @@ void ADSHUD::DrawHUD()
 
 	const ADSDiver* Me = Cast<ADSDiver>(GetOwningPawn());
 	if (Me) DrawStationLabels(Me);
+	if (Me)
+		for (TActorIterator<ADSDiver> It(GetWorld()); It; ++It)
+		{
+			if (*It == Me || !It->GetPlayerState()) continue;
+			FVector2D P;
+			if (ToScreen(It->GetActorLocation() + FVector(0, 0, 130.f), P))
+				Label(It->GetPlayerState()->GetPlayerName(), P.X, P.Y, ADSDiver::GetPlayerColor(It->ColorIndex), 1.1f * S, true);
+		}
 	DrawTopBar(GS);
 	if (!Me) return;
 	DrawObjectives(Me, GS);

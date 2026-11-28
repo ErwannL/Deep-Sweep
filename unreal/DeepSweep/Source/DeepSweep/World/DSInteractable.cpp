@@ -1,10 +1,20 @@
 #include "World/DSInteractable.h"
 #include "Player/DSDiver.h"
 #include "EngineUtils.h"
+#include "Components/StaticMeshComponent.h"
 
 ADSInteractable::ADSInteractable()
 {
 	bReplicates = true;
+}
+
+void ADSInteractable::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!bHideBaseVisual) return;
+	TArray<UStaticMeshComponent*> Meshes;
+	GetComponents<UStaticMeshComponent>(Meshes);
+	for (UStaticMeshComponent* M : Meshes) M->SetVisibility(false, false); // collisions conservees
 }
 
 bool ADSInteractable::IsInRange(const AActor* Diver) const

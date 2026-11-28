@@ -84,6 +84,16 @@ void ADSGiantPickup::ApplyShape()
 		HalfHeight = 90.f;
 		Carry->DesignCarriers = 2;
 	}
+	if (DisplayMesh)
+	{
+		Body->SetStaticMesh(DisplayMesh);
+		Body->SetRelativeScale3D(DisplayScale);
+		Body->EmptyOverrideMaterials();
+		const FBoxSphereBounds B = DisplayMesh->GetBounds();
+		HalfHeight = B.BoxExtent.Z * DisplayScale.Z;
+		Body->SetRelativeLocation(FVector(0, 0, -B.Origin.Z * DisplayScale.Z));
+		Detail->SetVisibility(false);
+	}
 	Label->SetRelativeLocation(FVector(0, 0, HalfHeight * 2.f + 140.f));
 }
 
@@ -101,8 +111,8 @@ void ADSGiantPickup::BeginPlay()
 			MID->SetScalarParameterValue(TEXT("Emissive"), E);
 		}
 	};
-	Tint(Body, Color, 0.15f);
-	Tint(Detail, Shape == EDSGiantShape::Statue ? Color : FLinearColor(1.f, 0.78f, 0.15f), 0.4f);
+	if (!DisplayMesh) Tint(Body, Color, 0.15f);
+	if (!DisplayMesh) Tint(Detail, Shape == EDSGiantShape::Statue ? Color : FLinearColor(1.f, 0.78f, 0.15f), 0.4f);
 	Carry->OnCarriersChanged.AddUObject(this, &ADSGiantPickup::LayoutCarriers);
 }
 

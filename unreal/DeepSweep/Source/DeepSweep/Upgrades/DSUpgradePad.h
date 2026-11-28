@@ -30,6 +30,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Upgrade") FText Title;
 	UPROPERTY(EditAnywhere, Category = "Upgrade") FText Description;
 	UPROPERTY(EditAnywhere, Category = "Upgrade") int32 Cost = 30;
+	UPROPERTY(EditAnywhere, Category = "Upgrade") TObjectPtr<UStaticMesh> IconMesh;
+	UPROPERTY(EditAnywhere, Category = "Upgrade") float IconScale = 2.f;
 
 	virtual FText GetPrompt(const ADSDiver* Diver) const override;
 	virtual FText GetStationLabel() const override;

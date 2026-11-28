@@ -83,6 +83,7 @@ void ADSConveyor::BeginPlay()
 				if (T)
 				{
 					ISM->SetStaticMesh(T->Mesh);
+					if (!T->bUseMeshMaterials)
 					if (UMaterialInstanceDynamic* MID = ISM->CreateDynamicMaterialInstance(0, UDSPickupSubsystem::GetColorMaterial()))
 					{
 						MID->SetVectorParameterValue(TEXT("Color"), T->Color);

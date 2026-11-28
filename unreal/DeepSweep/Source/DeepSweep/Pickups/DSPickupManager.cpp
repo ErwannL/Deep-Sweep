@@ -57,6 +57,7 @@ void ADSPickupManager::BeginPlay()
 		if (T)
 		{
 			ISM->SetStaticMesh(T->Mesh);
+			if (!T->bUseMeshMaterials)
 			if (UMaterialInstanceDynamic* MID = ISM->CreateDynamicMaterialInstance(0, ColorMat))
 			{
 				MID->SetVectorParameterValue(TEXT("Color"), T->Color);
