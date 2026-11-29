@@ -1,4 +1,4 @@
-; Installateur Deep Sweep (Inno Setup 6) - installation par utilisateur, sans droits administrateur.
+﻿; Installateur Deep Sweep (Inno Setup 6) - installation par utilisateur, sans droits administrateur.
 ; Compilation : ISCC.exe /DAppVersion=0.3.0 DeepSweep.iss  (depuis unreal\Installer)
 
 #ifndef AppVersion
@@ -16,8 +16,8 @@ DefaultDirName={localappdata}\Programs\Deep Sweep
 DefaultGroupName=Deep Sweep
 PrivilegesRequired=lowest
 OutputDir=..\Build
-OutputBaseFilename=DeepSweep-Setup-v{#AppVersion}
-Compression=lzma2/ultra64
+OutputBaseFilename=DeepSweep-Setup-inner-v{#AppVersion}
+Compression=lzma2/normal
 SolidCompression=yes
 DiskSpanning=no
 WizardStyle=modern
@@ -65,3 +65,11 @@ begin
   { Les runtimes Visual C++ 2015-2022 x64 sont-ils deja presents ? }
   Result := not RegKeyExists(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64');
 end;
+
+{ Lance "comme un jeu" : aucune question. La page "Pret a installer" est validee toute seule,
+  on ne voit qu'une barre de progression, puis Deep Sweep demarre. }
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := PageID = wpReady;
+end;
+
