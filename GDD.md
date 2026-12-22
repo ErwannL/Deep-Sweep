@@ -2,7 +2,7 @@
 
 > *« Le fond de l'océan est un énorme tas. Videz-le. Ensemble. »*
 
-Version 0.1 — Document de conception initial
+Version 0.2 — Document de conception, à jour du prototype navigateur v2 (voir §15)
 Moteur cible : Unreal Engine 5 · Joueurs : 1 à 4 (optimal 2–4) · Genre : coop physique / incrémental / automatisation légère
 
 ---
@@ -279,12 +279,12 @@ Règle de conception : **aucun contenu n'est bloqué par le nombre de joueurs, m
 |---|---|---|---|
 | **Postes de machine** | Bob le robot tient les postes vides (puissance par défaut, vidage auto lent). Le joueur alterne les postes. | Un joueur à la buse, l'autre gère console/levier/convoyeur. | Spécialisation complète, Bob devient inutile. |
 | **Objets géants** | Portables seul mais lents (~35–60 % de vitesse), ballons recommandés. | Coffres à pleine vitesse, statues à ~80 %. | Tout à pleine vitesse, objets colossaux réservés. |
-| **Densité de la zone** | Même zone, mêmes objets : le défi est le temps, pas la difficulté. | — | Événements plus fréquents pour garder le chaos. |
+| **Densité de la zone** | ×1,25 | ×1,6 | ×2 à trois, ×2,3 à quatre, et événements plus fréquents pour garder le chaos. |
 | **Économie** | Prix des upgrades personnels identiques. | Upgrades personnels −15 %. | −25 % (évite de payer 4 fois). |
 | **Accidents** | Contre soi-même (s'aspirer est impossible, mais casser des vases oui). | Aspirer son collègue, se bloquer. | Chaos maximal, stats de fin humoristiques. |
 | **Caméra (local)** | Suit le joueur. | Caméra partagée qui dézoome. | Idem, écran partagé en option en ligne. |
 
-Le prototype applique déjà ces règles (Bob, porteurs plafonnés, caméra partagée).
+Le prototype applique déjà ces règles (Bob, porteurs plafonnés, densité, prix réduits, caméra partagée). La densité fixe prévue au départ a été abandonnée : une équipe de quatre vidait la zone beaucoup trop vite.
 
 ### 6.4 Outils sociaux
 - **Ping contextuel** (objet, danger, « viens ici », « j'ai besoin de bras »).
@@ -648,6 +648,11 @@ Répliquer 1 000 corps rigides en réseau est impossible proprement. Solution en
 | **Objectif** | Vider la crique à 100 % → écran de fin avec temps, stats drôles, et zone qui « redevient belle ». |
 
 **Hors-scope prototype :** construction libre, tri, robots, événements (un seul événement scripté éventuellement : le poulpe voleur), oxygène (désactivé), sauvegarde.
+
+### État du prototype navigateur (v2)
+Le prototype dépasse désormais ce périmètre. Sont **jouables** : 4 zones sur 6 (Lagon, Cimetière, Volcan, Fosse), découpe d'épaves, oxygène et sauvetage, lots triés, compacteur, crabes Pinçou, aimant, 12 améliorations à niveaux, contrats et étoiles, 6 événements, sauvegarde.
+
+**Pas encore prototypé** : construction libre, trieuse, grue à 3 postes, sous-marin à postes, Forêt d'Algues, Cité Engloutie, créatures à atteler, nage verticale (les plongeurs restent à hauteur fixe), multijoueur en ligne.
 
 ### Questions à valider en playtest
 1. Le ramassage manuel est-il satisfaisant (feel de la pince, sons) ?

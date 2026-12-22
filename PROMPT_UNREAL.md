@@ -7,8 +7,8 @@
 Tu travailles sur mon PC Windows pour transformer le jeu **Deep Sweep** en vrai projet **Unreal Engine 5** en 3D.
 
 ## Contexte
-- Le dépôt contient `GDD.md` (Game Design Document complet) et `prototype/` (maquette jouable navigateur en three.js qui a validé la boucle de jeu). **Lis les deux en entier avant de commencer.**
-- Objectif : reproduire le MVP décrit dans `GDD.md` §15 (et ce que fait `prototype/index.html`) en vrai jeu UE5, avec de la vraie 3D, une vraie physique (Chaos) et du **multijoueur en ligne 1 à 4 joueurs** (listen server), fun quel que soit le nombre de joueurs (voir GDD §6.3 : Bob le robot, porteurs plafonnés, etc.).
+- Le dépôt contient `GDD.md` (Game Design Document complet) et `prototype/` (jeu navigateur en three.js : 4 zones, améliorations, contrats, événements ; données d'équilibrage dans `prototype/js/config.js`, règles dans `prototype/js/game.js`). **Lis les deux en entier avant de commencer.**
+- Objectif : reproduire le MVP décrit dans `GDD.md` §15 (les étapes ci-dessous ; le reste du prototype v2 servira de référence pour la suite) en vrai jeu UE5, avec de la vraie 3D, une vraie physique (Chaos) et du **multijoueur en ligne 1 à 4 joueurs** (listen server), fun quel que soit le nombre de joueurs (voir GDD §6.3 : Bob le robot, porteurs plafonnés, etc.).
 - Architecture à respecter : GDD §14 (objets dormants/actifs/critiques, convoyeur logique, aspiration « virtualisée », sous-systèmes C++ `UDSPickupSubsystem`, `ADSMachine`, `UDSCarryComponent`, etc.).
 
 ## Avant de toucher à quoi que ce soit
