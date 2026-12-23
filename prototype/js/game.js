@@ -11,6 +11,8 @@ const G = {
 let starting = false, items = [], giants = [], players = [], crabs = [];
 const popups = [], joined = [];
 const nozzle = { pos: V(-12, .7, BASE_Z - 5), dir: V(0, 0, -1), holder: null, on: false, clog: 0, sucking: false };
+/** Pseudo du joueur (obligatoire pour plonger). Texte brut : passer par esc() avant tout innerHTML. */
+const pname = i => (joined[i] && joined[i].name) || 'Plongeur';
 const NORTH = V(0, 0, -1);
 
 const capacity = () => [2, 4, 6, 9][G.lvl('sac')], grabRange = () => 2.4 * [1, 1.6, 2.2][G.lvl('pince')];
@@ -55,7 +57,7 @@ function makePlayer(idx, input) {
   const legs = [-1, 1].map(s => limb(s * .26, -.7, [[cyl(.18, .16, .5), dk, 0, -.2], [box(.42, .1, .95), 0xffe9c4, 0, -.48, .26]]));
   const p = { idx, input, g, b, head, eyes, arms, legs, pos: V((idx - (G.N - 1) / 2) * 3, 1.6, BASE_Z - 7), vel: V(), face: NORTH.clone(), intent: V(), held: [], handle: null, stun: 0, ko: 0, o2: maxO2(), dash: 0, dashCd: 0, cut: null, pg: false, pa: false, ph: false, kick: 0, tilt: 0, st: { sold: 0, sucked: 0, broken: 0, ko: 0, dist: 0 } };
   if (zone.dark) { p.lamp = new THREE.SpotLight(0xe6f6ff, [230, 420, 800][G.lvl('lampe')], [22, 32, 46][G.lvl('lampe')], [.55, .66, .8][G.lvl('lampe')], .55, 1.25); p.lamp.position.set(0, 2.6, -.5); p.lamp.target.position.set(0, -1, 7); g.add(p.lamp, p.lamp.target); const h = new THREE.PointLight(COLORS[idx], 7, 9, 1.4); h.position.y = 2; g.add(h); }
-  scene.add(g); p.L = label('J' + (idx + 1), () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'who' }); p.L.d.style.setProperty('--c', hex(c)); players.push(p); return p;
+  scene.add(g); p.L = label(pname(idx), () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'who' }); p.L.d.style.setProperty('--c', hex(c)); players.push(p); return p;
 }
 function near(pos, r) { return players.some(p => dXZ(p.pos, pos) < r); }
 function release(p, spill) {
@@ -85,7 +87,7 @@ function grabOption(p) {
   if (nozzle.holder === p) return [0, () => release(p), 'Lâcher la buse'];
   if (p.handle) return [0, () => release(p), 'Lâcher'];
   const o = [], d = v => dXZ(p.pos, v), empty = !p.held.length;
-  for (const q of players) if (q !== p && q.ko > 0 && d(q.pos) < 3.2) o.push([-9, () => { q.ko = 0; q.o2 = maxO2() * .5; puff(q.pos, 14); Sound.jingle(); UI.toast(`J${p.idx + 1} a sauvé J${q.idx + 1}`); }, 'Secourir']);
+  for (const q of players) if (q !== p && q.ko > 0 && d(q.pos) < 3.2) o.push([-9, () => { q.ko = 0; q.o2 = maxO2() * .5; puff(q.pos, 14); Sound.jingle(); UI.toast(`${pname(p.idx)} a sauvé ${pname(q.idx)}`); }, 'Secourir']);
   Events.grabs(p, o);
   if (BELT.jam && d(BELT.jam.pos) < 3.4) o.push([d(BELT.jam.pos) - 3, () => { BELT.jam.jamOk = true; BELT.jam = null; Sound.tone(300, .15, 'square', .08, 300); }, 'Débloquer le tapis']);
   if (p.held.length && d(COMPTOIR) < 4.8) o.push([-1, () => sellHeld(p), 'Vendre']);
@@ -147,7 +149,7 @@ function updatePlayers(dt) {
       const safe = p.pos.z > BASE_Z - 7 || zone.bubbles.some(b => Math.hypot(p.pos.x - b[0], p.pos.z - b[1]) < 3.2); const lava = (zone.lava || []).some(b => Math.hypot(p.pos.x - b[0], p.pos.z - b[1]) < b[2] + .5);
       if (safe || !G.opts.o2) p.o2 = Math.min(maxO2(), p.o2 + 55 * dt); else p.o2 -= dt * (lava ? 14 : 1); if (lava && Math.random() < dt * 20) puff(p.pos, 1);
       if (p.o2 < 20 && Math.floor(p.o2 / 3) !== Math.floor((p.o2 + dt) / 3)) Sound.tone(880, .08, 'square', .05);
-      if (p.o2 <= 0) { release(p, true); p.ko = G.N > 1 ? 8 : 2.5; p.st.ko++; UI.toast(G.N > 1 ? `J${p.idx + 1} est à sec : attrapez-le pour le sauver` : 'À sec ! Retour à la base'); Sound.tone(500, .9, 'sine', .15, -420); puff(p.pos, 24); }
+      if (p.o2 <= 0) { release(p, true); p.ko = G.N > 1 ? 8 : 2.5; p.st.ko++; UI.toast(G.N > 1 ? `${pname(p.idx)} est à sec : « attraper » pour secourir` : 'À sec ! Retour à la base'); Sound.tone(500, .9, 'sine', .15, -420); puff(p.pos, 24); }
     }
     p.held.forEach((it, k) => { const a = k * 2.4 + T * .6, r = k ? .55 : 0; it.pos.lerp(tv.set(p.pos.x + Math.cos(a) * r, p.pos.y + 2.1 + Math.floor(k / 3) * .8, p.pos.z + Math.sin(a) * r), 1 - Math.pow(.0005, dt)); });
     p.opt = can ? grabOption(p) : null;
@@ -192,7 +194,7 @@ function updateVacuum(dt) {
         if (v.tank.length >= v.cap) { v.fullT = 0; UI.toast('Cuve pleine : tirez le levier'); Sound.tone(700, .2, 'square', .06); break; }
       }
     }
-    if (v.power >= 4) for (const p of players) { if (p === h || p.stun > 0 || p.handle || p.ko > 0) continue; const d = dXZ(p.pos, n.pos); if (d > R) continue; const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z; if (dx * n.dir.x + dz * n.dir.z < 0) continue; const a = -(v.power - 3) * 22 * dt / Math.max(d, .1); p.vel.x += dx * a; p.vel.z += dz * a; if (d < 1.7) { release(p, true); p.pos.set(TANK.x + rnd(-1, 1), 5, TANK.z - 3.5); p.vel.set(rnd(-5, 5), 0, -16); p.stun = 1.6; h.st.sucked++; G.stats.sucked++; UI.toast(`J${p.idx + 1} a été recyclé`); Sound.tone(500, .7, 'sine', .2, -420); puff(p.pos, 20); } }
+    if (v.power >= 4) for (const p of players) { if (p === h || p.stun > 0 || p.handle || p.ko > 0) continue; const d = dXZ(p.pos, n.pos); if (d > R) continue; const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z; if (dx * n.dir.x + dz * n.dir.z < 0) continue; const a = -(v.power - 3) * 22 * dt / Math.max(d, .1); p.vel.x += dx * a; p.vel.z += dz * a; if (d < 1.7) { release(p, true); p.pos.set(TANK.x + rnd(-1, 1), 5, TANK.z - 3.5); p.vel.set(rnd(-5, 5), 0, -16); p.stun = 1.6; h.st.sucked++; G.stats.sucked++; UI.toast(`${pname(p.idx)} : recyclage réussi`); Sound.tone(500, .7, 'sine', .2, -420); puff(p.pos, 20); } }
     if (Math.random() < dt * 26) { const a = rnd(-.5, .5), d = rnd(R * .4, R), x = n.dir.x * Math.cos(a) - n.dir.z * Math.sin(a), z = n.dir.z * Math.cos(a) + n.dir.x * Math.sin(a); Bub.add(n.pos.x + x * d, rnd(.4, 2.4), n.pos.z + z * d, -x * 14, 0, -z * 14, .1, .5); }
   }
   // Bob vide la cuve quand personne ne s'en charge.
@@ -266,7 +268,7 @@ function finish() {
 
 // ---------- Sauvegarde (navigateur) ----------
 const Save = {
-  d: { v: 2, credits: 0, owned: {}, stars: {}, best: {}, opts: {} },
+  d: { v: 2, credits: 0, owned: {}, stars: {}, best: {}, opts: {}, names: {} },
   load() { try { const s = JSON.parse(localStorage.getItem('deepsweep')); if (s && s.v === 2) Object.assign(this.d, s); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } G.credits = this.d.credits; G.owned = this.d.owned; Object.assign(G.opts, this.d.opts); this.d.opts = G.opts; },
   write() { this.d.credits = Math.round(G.credits); this.d.owned = G.owned; try { localStorage.setItem('deepsweep', JSON.stringify(this.d)); } catch (e) { /* idem */ } },
   reset() { this.d.credits = G.credits = 0; this.d.owned = G.owned = {}; this.d.stars = {}; this.d.best = {}; G.vac.max = 3; this.write(); },

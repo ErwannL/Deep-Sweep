@@ -24,7 +24,7 @@ const Events = {
     let t = null, bd = 32; for (const p of players) if (p.ko <= 0 && p.pos.z < BASE_Z - 9) { const mate = players.some(q => q !== p && q.ko <= 0 && dXZ(p.pos, q.pos) < 6), d = dXZ(p.pos, a.pos) + (mate ? 12 : 0); if (d < bd) { bd = d; t = p; } }
     if (a.flee > 0 || !t) { a.dir += rnd(-1.5, 1.5) * dt; gx = a.pos.x + Math.sin(a.dir); gz = a.pos.z + Math.cos(a.dir); if (Math.abs(a.pos.x) > 34 || a.pos.z < -34 || a.pos.z > 12) { gx = 0; gz = -12; a.dir = Math.atan2(-a.pos.x, -12 - a.pos.z); } sp = a.flee > 8 ? 10 : 3.5; } else { gx = t.pos.x; gz = t.pos.z; sp = 5.6; }
     const dx = gx - a.pos.x, dz = gz - a.pos.z, d = Math.hypot(dx, dz) || 1; a.pos.x += dx / d * sp * dt; a.pos.z += dz / d * sp * dt; a.pos.y = 2.3 + Math.sin(G.time * 1.7) * .3; const r = Math.atan2(dx, dz); let dr = r - a.m.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); a.m.rotation.y += dr * Math.min(1, dt * 4);
-    if (t && a.flee <= 0 && dXZ(t.pos, a.pos) < 2.4) { if (t.dash > 0 || t.dashCd > .5) this.scare(t); else if (hurt(t, 1, `La baudroie a croqué l'air de J${t.idx + 1}`)) { t.o2 -= maxO2() * .25; a.flee = 13; G.shake = .4; puff(t.pos, 22); } }
+    if (t && a.flee <= 0 && dXZ(t.pos, a.pos) < 2.4) { if (t.dash > 0 || t.dashCd > .5) this.scare(t); else if (hurt(t, 1, `${pname(t.idx)} s'est fait croquer son air`)) { t.o2 -= maxO2() * .25; a.flee = 13; G.shake = .4; puff(t.pos, 22); } }
   },
   scare(p) { const a = this.angler; a.flee = 24; a.dir = Math.atan2(a.pos.x - p.pos.x, a.pos.z - p.pos.z); G.credits += 40; popup('+40 ₡', a.pos.clone().setY(5), 'hot'); burst(a.pos, 26, 0x7dffe0, 9); Sound.tone(900, .3, 'sawtooth', .07, -700); UI.toast('La baudroie prend la fuite'); },
   grabs(p, o) { if (this.cur && this.cur.grab) this.cur.grab(p, o); },
@@ -45,7 +45,7 @@ const EV = {
       for (const p of players) if (p.dash > 0 && dXZ(p.pos, this.pos) < 2) { this.caught(p); return; }
     },
     grab(p, o) { if (dXZ(p.pos, this.pos) < 3.4) o.push([-8, () => this.caught(p), 'Attraper le voleur']); },
-    caught(p) { if (this.done) return; this.done = true; const v = 40 * (1 + G.zi); G.stats.octo++; G.credits += v; p.st.sold += v; popup(`+${v} ₡`, this.pos.clone().setY(4), 'hot'); burst(this.pos, 40, 0x2a1038, 10, .3); UI.toast(`J${p.idx + 1} a eu le voleur`); Sound.jingle(); },
+    caught(p) { if (this.done) return; this.done = true; const v = 40 * (1 + G.zi); G.stats.octo++; G.credits += v; p.st.sold += v; popup(`+${v} ₡`, this.pos.clone().setY(4), 'hot'); burst(this.pos, 40, 0x2a1038, 10, .3); UI.toast(`${pname(p.idx)} a eu le voleur`); Sound.jingle(); },
     end() { for (const it of this.loot) if (it.state === 'octo') { it.state = 'free'; it.pos.set(clamp(this.pos.x + rnd(-1.5, 1.5), -36, 36), 2, clamp(this.pos.z + rnd(-1.5, 1.5), -36, 40)); it.vel.set(rnd(-3, 3), 3, rnd(-3, 3)); } freeTree(this.m); this.L.kill(); },
   },
   tourbillon: {
@@ -66,7 +66,7 @@ const EV = {
   meduses: {
     titre: 'Banc de méduses', radio: "Des méduses. Ça pique, mais ça s'aspire. 15 crédits pièce.", dur: 28,
     begin() { this.dir = rnd() < .5 ? -1 : 1; this.mat = toon({ glow: 1.1, rim: 1 }, { transparent: true, opacity: .75 }); this.j = Array.from({ length: 9 }, (_, i) => { const m = solid([[new THREE.SphereGeometry(.8, 14, 8, 0, TAU, 0, Math.PI / 2), 0xff8ad8], [tor(.72, .1, 6, 16), 0xffffff, 0, 0, 0, Math.PI / 2], ...[0, 1, 2, 3, 4, 5].map(k => [cyl(.05, .02, 1.4, 5), 0xffc4ee, Math.cos(k * TAU / 6) * .45, -.7, Math.sin(k * TAU / 6) * .45])], this.mat, false); scene.add(m); m.position.set(-this.dir * (36 + rnd(8)), 2.3, -26 + i * 5 + rnd(-2, 2)); return { m, p: m.position, o: rnd(6), on: true }; }); },
-    tick(dt) { for (const j of this.j) { if (!j.on) continue; j.p.x += this.dir * dt * 3.1; j.p.y = 2.3 + Math.sin(G.time * 2 + j.o) * .5; j.p.z += Math.sin(G.time * .7 + j.o) * dt; const s = 1 + Math.sin(G.time * 4 + j.o) * .12; j.m.scale.set(s, 2 - s, s); const n = nozzle; if (n.sucking) { const d = dXZ(j.p, n.pos), dx = j.p.x - n.pos.x, dz = j.p.z - n.pos.z; if (d < n.R && dx * n.dir.x + dz * n.dir.z > 0) { j.p.x -= dx / d * 11 * dt; j.p.z -= dz / d * 11 * dt; if (d < 1.6) { j.on = j.m.visible = false; G.credits += 15; popup('+15 ₡', n.pos.clone().setY(3.5), 'hot'); Sound.tone(520, .1, 'sine', .1, 300); continue; } } } for (const p of players) if (dXZ(p.pos, j.p) < 1.4 && hurt(p, .8, `J${p.idx + 1} a touché une méduse`)) burst(p.pos, 16, 0xfff36b, 8); } },
+    tick(dt) { for (const j of this.j) { if (!j.on) continue; j.p.x += this.dir * dt * 3.1; j.p.y = 2.3 + Math.sin(G.time * 2 + j.o) * .5; j.p.z += Math.sin(G.time * .7 + j.o) * dt; const s = 1 + Math.sin(G.time * 4 + j.o) * .12; j.m.scale.set(s, 2 - s, s); const n = nozzle; if (n.sucking) { const d = dXZ(j.p, n.pos), dx = j.p.x - n.pos.x, dz = j.p.z - n.pos.z; if (d < n.R && dx * n.dir.x + dz * n.dir.z > 0) { j.p.x -= dx / d * 11 * dt; j.p.z -= dz / d * 11 * dt; if (d < 1.6) { j.on = j.m.visible = false; G.credits += 15; popup('+15 ₡', n.pos.clone().setY(3.5), 'hot'); Sound.tone(520, .1, 'sine', .1, 300); continue; } } } for (const p of players) if (dXZ(p.pos, j.p) < 1.4 && hurt(p, .8, `${pname(p.idx)} a touché une méduse`)) burst(p.pos, 16, 0xfff36b, 8); } },
     end() { this.j.forEach(j => freeTree(j.m)); this.mat.dispose(); },
   },
   tempete: {
