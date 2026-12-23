@@ -3,8 +3,8 @@
 
 const $ = id => document.getElementById(id);
 // ---------- Entrées ----------
-const keys = {}; let touchIn = { x: 0, z: 0, grab: false, act: false, honk: false };
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (e.code === 'Enter' && G.mode === 'play')) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
+const keys = {}; let kbSeen = false, touchIn = { x: 0, z: 0, grab: false, act: false, honk: false };
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = kbSeen = true; if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (e.code === 'Enter' && G.mode === 'play')) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest) UI.pause(); });
 addEventListener('pointerdown', () => Sound.init());
 const KB = [
@@ -22,6 +22,7 @@ function readInput(s) {
 }
 const keyNames = s => s.kind === 'kb' ? KB[s.i].k : s.kind === 'touch' ? ['Attraper', 'Action'] : ['A', 'X'];
 const srcName = s => s.kind === 'kb' ? `Clavier ${s.i + 1}` : s.kind === 'touch' ? 'Tactile' : `Manette ${s.i + 1}`;
+const coarse = () => matchMedia('(pointer:coarse)').matches;
 const sources = () => [{ kind: 'kb', i: 0 }, { kind: 'kb', i: 1 }, { kind: 'touch', i: 0 }, ...padsList().map(g => ({ kind: 'gp', i: g.index }))];
 const same = (a, b) => a.kind === b.kind && a.i === b.i;
 function setupTouch() {
@@ -52,11 +53,11 @@ const UI = {
   },
   join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { const n = Save.d.names[s.kind + s.i]; joined.push({ ...s, name: typeof n === 'string' ? n : '' }); Sound.honk(joined.length - 1); this.drawLobby(); } },
   leave(s) { const i = joined.findIndex(j => same(j, s)); if (i >= 0) { joined.splice(i, 1); this.drawLobby(); } },
-  dive(i = this.sel) { if (document.activeElement) document.activeElement.blur(); if (!joined.length) this.join(matchMedia('(pointer:coarse)').matches ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); const no = joined.findIndex(j => !j.name);
-    if (no >= 0) { this.tip(`Il manque un pseudo : écrivez-le, ou appuyez sur « appeler » (H, Ctrl droite, Y) pour en tirer un au hasard.`); const e = $('name-' + no); e.focus(); return; }
+  dive(i = this.sel) { if (document.activeElement) document.activeElement.blur(); if (!joined.length) this.join(coarse() ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); const no = joined.findIndex(j => !j.name);
+    if (no >= 0) { this.tip(joined[no].kind === 'touch' ? 'Il manque un pseudo : écrivez-le sur votre place, puis touchez Plonger.' : 'Il manque un pseudo : écrivez-le, ou appuyez sur « appeler » (H, Ctrl droite, Y) pour en tirer un au hasard.'); const e = $('name-' + no); e.focus(); return; }
     this.sel = i; startZone(i); },
-  tip(t) { const e = $('tip'); e.textContent = t; e.classList.add('warn'); },
-  rename(s, name) { s.name = name; Save.d.names[s.kind + s.i] = name; Save.write(); if (joined.every(j => j.name)) { $('tip').textContent = 'Tout le monde a son pseudo : Espace ou Start pour plonger.'; $('tip').classList.remove('warn'); } },
+  tip(t) { const e = $('tip'); e.textContent = t; e.classList.add('warn'); e.scrollIntoView({ block: 'nearest' }); },
+  rename(s, name) { s.name = name; Save.d.names[s.kind + s.i] = name; Save.write(); if (joined.every(j => j.name)) { $('tip').textContent = `Tout le monde a son pseudo : ${coarse() ? 'touchez Plonger' : 'Espace ou Start pour plonger'}.`; $('tip').classList.remove('warn'); } },
   randomName(s) { const l = PSEUDOS.filter(n => !joined.some(j => j.name === n)); this.rename(s, l[Math.floor(rnd(l.length))]); this.drawLobby(); },
   start() {
     $('lobby').hidden = $('panel').hidden = true; $('hud').hidden = false; const t = joined.some(j => j.kind === 'touch'); $('touch').hidden = !t; document.body.classList.toggle('touching', t); this.memo = 70; G.shake = 0; camInit = false;
@@ -68,8 +69,9 @@ const UI = {
   panel(html, back) { $('panel').innerHTML = `<div class="card">${html}</div>`; $('panel').hidden = false; this.back = back; this.foc = 0; this.focus(0); },
   focus(d) { const b = [...$('panel').querySelectorAll('button')]; if (!b.length) return; b.forEach(x => x.classList.remove('foc')); this.foc = (this.foc + d + b.length) % b.length; b[this.foc].classList.add('foc'); },
   close() { $('panel').hidden = true; const b = this.back; this.back = null; if (b) b(); },
-  pause() { if (G.mode !== 'play') return; G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); },
-  help() { const b = this.back, m = G.mode; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr><tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr></table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
+  contracts: () => G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''),
+  pause() { if (G.mode !== 'play') return; G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p><h3>Contrats</h3><ul>${this.contracts()}</ul><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); },
+  help() { const b = this.back, m = G.mode, c = coarse(), t = '<tr><th>Tactile</th><td>Manche à&nbsp;l’écran</td><td>Attraper</td><td>Action</td><td>Ohé</td></tr>'; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr>${c ? t : ''}<tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr>${c ? '' : t}</table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
   options() {
     const m = G.mode, c = (k, t) => `<label for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${G.opts[k] ? 'checked' : ''}></label>`, r = (k, t) => `<label for="o-${k}">${t}<input type="range" id="o-${k}" min="0" max="1" step=".05" value="${G.opts[k]}"></label>`;
     this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
@@ -106,7 +108,7 @@ const UI = {
     if (G.mode !== 'play') return; if ((this.memo -= dt) < 0) { this.memo = rnd(70, 120); if (!this.q.length) this.radio([MEMOS[Math.floor(rnd(MEMOS.length))]]); }
     this.set('cr', String(Math.floor(G.credits))); const pc = Math.floor(G.clean * 100); this.set('pct', String(pc)); $('fill').style.width = G.clean * 100 + '%'; this.set('tm', mmss(G.time)); this.set('combo', G.combo > 3 ? `Combo ${G.combo}` : '');
     const e = Events.cur; $('event').hidden = !e; if (e) this.set('event', `${e.titre} · ${Math.ceil(e.left)} s`);
-    const cs = G.contracts.map(c => c.ok + '|' + c.ko + '|' + Math.floor(c.v)).join(); if (cs !== this.cs || !$('contracts').children.length) { this.cs = cs; $('contracts').innerHTML = G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''); }
+    const cs = G.contracts.map(c => c.ok + '|' + c.ko + '|' + Math.floor(c.v)).join(); if (cs !== this.cs || !$('contracts').children.length) { this.cs = cs; $('contracts').innerHTML = this.contracts(); }
     for (const p of players) {
       const f = clamp(p.o2 / maxO2(), 0, 1), low = G.opts.o2 && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `${pname(p.idx)} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
       if (!p.H) p.H = label('', () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'hint' }); const kn = keyNames(p.input); let h = ''; if (p.stun <= 0 && p.ko <= 0) { if (nozzle.holder === p) h = nozzle.clog ? `${kn[1]} ×${nozzle.clog} : déboucher` : nozzle.on ? '' : `${kn[1]} : allumer`; else if (p.opt && !p.opt[4]) h = `${kn[0]} : ${p.opt[2]}`; else if (cutTarget(p)) h = `${kn[1]} (maintenir) : découper`; else if (!p.held.length && dXZ(p.pos, CONSOLE) < 2.8) h = `${kn[1]} : puissance ${G.vac.power}/${G.vac.max}`; } p.H.set(h);
@@ -114,7 +116,7 @@ const UI = {
   },
 };
 $('zones').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) UI.pick(+b.dataset.z); });
-$('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const i = +b.dataset.s; if (joined[i]) UI.leave(joined[i]); else { const s = (matchMedia('(pointer:coarse)').matches ? [{ kind: 'touch', i: 0 }] : []).concat(sources().filter(s => s.kind !== 'touch')).find(s => !joined.some(j => same(j, s))); if (s) UI.join(s); } });
+$('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const i = +b.dataset.s; if (joined[i]) UI.leave(joined[i]); else { const c = coarse(), s = (c ? [{ kind: 'touch', i: 0 }] : []).concat(sources().filter(s => s.kind === 'gp' || (s.kind === 'kb' && (kbSeen || !c)))).find(s => !joined.some(j => same(j, s))); if (s) UI.join(s); else if (c) UI.tip('Un seul joueur au doigt. Pour jouer à plusieurs, branchez une manette ou un clavier et appuyez sur une touche.'); } });
 $('slots').addEventListener('input', e => { const s = joined[+e.target.dataset.n]; if (s) UI.rename(s, e.target.value.trim()); });
 $('slots').addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { e.preventDefault(); e.target.blur(); } });
 $('panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) UI.act(b.dataset.a, b); });
