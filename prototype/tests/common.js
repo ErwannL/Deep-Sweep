@@ -20,8 +20,10 @@ exports.bots = () => {
     if (p.air || (p.o2 < 28 && G.opts.o2)) { p.air = p.o2 < 90; if (p.handle) { return { ...o, ...go(p, d.COMPTOIR) }; } return { ...o, ...go(p, { x: p.pos.x * .8, z: 25 }) }; }
     if (d.BELT.jam && (role === 'vac' || G.N === 1)) { if (d.nozzle.holder === p) press('grab'); else if (Math.hypot(p.pos.x - d.BELT.jam.pos.x, p.pos.z - 27) < 1.5) press('grab'); return { ...o, ...go(p, { x: d.BELT.jam.pos.x, z: 27 }) }; }
     if (p.handle) return { ...o, ...go(p, d.COMPTOIR) };
-    const free = d.items.filter(i => i.state === 'free' && !i.t.bonus), cuts = d.decor.cuts.filter(c => c.alive), gi = d.giants.filter(g => g.alive && !d.locked(g)), H = G.vac.hose - 3, tank = { x: -14, z: 30 };
+    const free = d.items.filter(i => i.state === 'free' && !i.t.bonus), cuts = d.decor.cuts.filter(c => c.alive && !c.soft), gi = d.giants.filter(g => g.alive && !d.locked(g)), H = G.vac.hose - 3, tank = { x: -14, z: 30 };
     const reach = free.filter(i => Math.hypot(i.pos.x - tank.x, i.pos.z - tank.z) < H + 3);
+    // Emmêlé et mains vides : on coupe les algues.
+    { const c = d.cutTarget(p); if (c && c.soft && d.kelpAt(p.pos)) { o.act = true; return o; } }
     if (role === 'vac' && reach.length > 5) {
       if (d.nozzle.holder !== p) { if (p.held.length) { press('act'); return o; } if (Math.hypot(p.pos.x - d.nozzle.pos.x, p.pos.z - d.nozzle.pos.z) < 2.2) press('grab'); return { ...o, ...go(p, d.nozzle.pos) }; }
       if (d.nozzle.clog || !d.nozzle.on) press('act'); const t = near(p, reach); return { ...o, ...go(p, t.pos, 1.6) };
