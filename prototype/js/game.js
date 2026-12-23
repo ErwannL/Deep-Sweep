@@ -4,7 +4,7 @@
 
 const G = {
   mode: 'lobby', time: 0, N: 1, credits: 0, owned: {}, total: 1, cleared: 0, combo: 0, comboT: 0, shake: 0, stats: null, contracts: [],
-  opts: { o2: true, events: true, quality: true, sfx: .8, music: .5 },
+  opts: { o2: true, events: true, quality: true, sfx: .8, music: .5, manual: false },
   vac: { power: 2, max: 3, tank: [], cap: 30, fullT: 0, hose: 62 }, comp: { cat: {}, idle: 0, press: 0 },
   lvl(id) { return this.owned[id] || 0; }, get clean() { return this.cleared / this.total; },
 };
@@ -289,9 +289,28 @@ function finish() {
 // ---------- Sauvegarde (navigateur) ----------
 const Save = {
   d: { v: 2, credits: 0, owned: {}, stars: {}, best: {}, opts: {}, names: {}, open: {} },
-  load() { try { const s = JSON.parse(localStorage.getItem('deepsweep')); if (s && s.v === 2) { Object.assign(this.d, s); if (!s.open) { const t = s.stars || {}; this.d.open = { volcan: !!t.cimetiere, fosse: !!t.volcan }; } } } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } G.credits = this.d.credits; G.owned = this.d.owned; Object.assign(G.opts, this.d.opts); this.d.opts = G.opts; },
-  write() { this.d.credits = Math.round(G.credits); this.d.owned = G.owned; try { localStorage.setItem('deepsweep', JSON.stringify(this.d)); } catch (e) { /* idem */ } },
+  load() {
+    // La sauvegarde peut être abîmée ou modifiée à la main : on ne reprend que ce qu'on connaît, du bon type et borné.
+    const obj = o => o && typeof o === 'object' ? o : {}, num = (x, max) => typeof x === 'number' ? clamp(x, 0, max) : 0, D = this.d, O = G.opts;
+    try {
+      const s = JSON.parse(this.raw = localStorage.getItem('deepsweep'));
+      if (s && s.v === 2) {
+        const [owned, stars, best, open, names, opts] = [s.owned, s.stars, s.best, s.open, s.names, s.opts].map(obj); D.credits = Math.round(num(s.credits, 1e9));
+        for (const u of UPG) { const l = Math.floor(num(owned[u.id], u.max)); if (l) D.owned[u.id] = l; }
+        for (const { id } of ZONES) { const e = Math.floor(num(stars[id], 3)), b = num(best[id], 1e6); if (e) D.stars[id] = e; if (b) D.best[id] = b; if (open[id]) D.open[id] = true; }
+        if (open !== s.open) D.open = { volcan: !!D.stars.cimetiere, fosse: !!D.stars.volcan };
+        for (const k in names) if (typeof names[k] === 'string') D.names[k] = names[k].slice(0, 12);
+        for (const k in O) if (typeof opts[k] === typeof O[k]) O[k] = typeof O[k] === 'number' ? num(opts[k], 1) : opts[k];
+      }
+    } catch (e) { /* stockage indisponible ou illisible : on joue sans sauvegarde */ }
+    G.credits = D.credits; G.owned = D.owned; D.opts = O;
+  },
+  write() { this.d.credits = Math.round(G.credits); this.d.owned = G.owned; try { const r = JSON.stringify(this.d); localStorage.setItem('deepsweep', r); this.raw = r; } catch (e) { /* idem */ } },
+  // Page fermée en pleine zone : comme « Quitter », les crédits restent et la zone est à refaire. raw : on n'écrase pas ce qu'un autre onglet a enregistré depuis.
+  leave() { if (G.mode === 'play' || G.mode === 'pause') try { if (localStorage.getItem('deepsweep') === this.raw) this.write(); } catch (e) { /* idem */ } },
   reset() { this.d.credits = G.credits = 0; this.d.owned = G.owned = {}; this.d.stars = {}; this.d.best = {}; this.d.open = {}; G.vac.max = 3; this.write(); },
   // open : zones déjà ouvertes avant l'ajout de la Forêt d'Algues, qu'une ancienne sauvegarde ne doit pas perdre.
   unlocked(i) { return i === 0 || !!this.d.stars[ZONES[i - 1].id] || !!this.d.open[ZONES[i].id]; },
 };
+// Sur téléphone, une appli balayée ne prévient qu'au passage en arrière-plan.
+addEventListener('pagehide', () => Save.leave()); addEventListener('visibilitychange', () => { if (document.hidden) Save.leave(); });
