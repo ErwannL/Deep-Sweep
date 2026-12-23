@@ -44,7 +44,7 @@ button:disabled{opacity:.45;cursor:default}
 #lobby{background:linear-gradient(#062a3699,transparent 32%,transparent 45%,#062a36e6 80%)}
 h1{font:900 clamp(48px,10.5vw,132px)/.86 var(--display);letter-spacing:-.045em;margin:0;color:var(--paper);text-shadow:0 .055em 0 var(--buoy),0 .1em 0 #062a3688}
 header span{white-space:nowrap}header p{margin:22px 0 0;font-weight:700;font-size:clamp(16px,1.7vw,21px);max-width:26em;text-shadow:0 2px 6px #0009}
-.dock{display:grid;gap:14px}#zones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dock{display:grid;gap:14px}#zones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .zone{height:auto;text-align:left;padding:14px 16px;background:#062a36cc;color:#fff;display:grid;gap:5px;align-content:start;line-height:1.25;font-size:19px;box-shadow:none;border-top:8px solid var(--z)}
 .zone small{font:600 14px/1.35 "Nunito","Segoe UI",system-ui,sans-serif;opacity:.88}.zone.on{background:var(--paper);color:var(--ink)}.zone:disabled{opacity:.55}
 .stars{color:var(--sun);font-size:18px;letter-spacing:2px}
@@ -61,6 +61,7 @@ header span{white-space:nowrap}header p{margin:22px 0 0;font-weight:700;font-siz
 #stick{position:fixed;left:20px;bottom:26px;width:132px;height:132px;border-radius:50%;background:#fff3;border:3px solid #fff8;z-index:1}#stick i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:var(--paper)}
 #tGrab{right:18px;bottom:26px;width:96px;height:96px;background:var(--buoy)!important;color:#fff}#tAct{right:122px;bottom:20px;width:78px;height:78px}#tHonk{right:36px;bottom:134px;width:56px;height:56px;font-size:14px}
 .touching #radio{bottom:auto;top:118px;transform:translateY(-300px)}.touching #radio.on{transform:none}.touching:has(#radio.on) #contracts{visibility:hidden}.touching #divers{bottom:auto;top:66px;justify-content:flex-end}.touching #toast{bottom:190px}.touching #combo{top:120px}
+@media(max-width:1100px){#zones{grid-template-columns:repeat(3,minmax(0,1fr))}.zone small.g{display:none}}
 @media(max-width:760px){#zones{grid-template-columns:repeat(2,minmax(0,1fr))}.zone small.g{display:none}.zone{font-size:16px;padding:10px 12px}.money,.time{font-size:24px}.top{grid-template-columns:auto minmax(0,1fr) auto}.clean b{font-size:14px}#contracts{font-size:13px;width:46vw}.diver{width:auto;flex:0 1 130px}#toast{font-size:17px;bottom:200px}}
 @media(max-height:560px){header p,.tip,.zone small.g{display:none}h1{font-size:44px}.zone{padding:7px 12px}button.go{min-height:46px}.dock{gap:9px}#contracts{display:none}.tip.warn{display:block}}
 @media(prefers-reduced-motion:reduce){#radio,#toast,#fill{transition:none}.diver.low{animation:none;background:#a01c2ccc}}

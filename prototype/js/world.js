@@ -16,6 +16,9 @@ const MODELS = {
   vase: () => fuse([[lathe([[0, -.6], [.24, -.6], [.2, -.5], [.44, -.1], [.38, .2], [.16, .4], [.26, .58], [.2, .56]], 16), 0xffc93c], [tor(.425, .035, 6, 18), 0x2f6fd6, 0, -.05, 0, Math.PI / 2], [tor(.31, .03, 6, 18), 0xe8433f, 0, .27, 0, Math.PI / 2]]),
   amphore: () => fuse([[lathe([[0, -.8], [.12, -.75], [.42, .05], [.36, .35], [.14, .5], [.14, .72], [.22, .78]], 16), 0xe08a4c], [tor(.18, .045, 6, 12), 0xb5602c, .27, .52], [tor(.18, .045, 6, 12), 0xb5602c, -.27, .52], [cyl(.425, .4, .1, 16), 0x3a2b2b, 0, .02]]),
   baril: () => fuse([[cyl(.5, .5, 1.2, 14), 0xf08a1d], ...[-.55, 0, .55].map(y => [tor(.51, .05, 6, 18), 0x3b3b42, 0, y, 0, Math.PI / 2]), [cyl(.512, .512, .28, 14), 0x23232a, 0, .27], [cyl(.516, .516, .1, 14), 0xffd21f, 0, .27]]),
+  flotteur: () => fuse([[sph(.45, 14, 10), 0xff6b2d], [tor(.45, .06, 6, 18), 0xffffff, 0, 0, 0, Math.PI / 2], [cyl(.08, .08, .3), 0x3b4a57, 0, .5], [tor(.13, .04, 6, 10), 0xd9c27a, 0, .72]]),
+  filet: () => { const p = [[sph(.34, 8, 6), 0x2f8f83, 0, -.1, 0, 0, 0, 0, 1.3, .7, 1.1]]; for (let i = 0; i < 5; i++) p.push([tor(.5, .045, 5, 12), i % 2 ? 0x3fb8a6 : 0x1f6f68, 0, 0, 0, i * .63, i * 1.1, 0, 1, .8, 1]); p.push([sph(.14, 8, 6), 0xff8a2a, .45, .15, .1], [sph(.14, 8, 6), 0xff8a2a, -.35, .2, -.25]); return fuse(p); },
+  algue: () => fuse([...[0, 1, 2, 3, 4].map(i => [sph(.5, 8, 5), i % 2 ? 0x5f9a2e : 0x86b93a, Math.cos(i * 1.26) * .15, (i - 2) * .12, Math.sin(i * 1.26) * .15, 0, i * .7, .15, 1.3, .22, .6]), [tor(.33, .07, 6, 14), 0xd9c27a, 0, 0, 0, 0, Math.PI / 2, 0, 1.3, 1.3, 1]]),
   obsidienne: () => fuse([[ico(.5), 0x3b3350, 0, 0, 0, .4, .2, 0, 1, .8, 1.1], [ico(.28), 0x5a4d80, .3, .12, .1]]),
   minerai: () => fuse([[ico(.5), 0x6d5a58, 0, 0, 0, 0, .3, .2, 1, .85, 1], [ico(.18), 0xffa63d, .3, .25, .15], [ico(.15), 0xffa63d, -.3, .2, .25], [ico(.16), 0xffc06a, .05, .3, -.33]]),
   cristal: () => fuse([[cone(.2, 1.1, 6), 0xff7ae0, 0, .15], [cone(.15, .8, 6), 0xffa6ee, .25, 0, .05, 0, 0, -.5], [cone(.14, .7, 6), 0xd65cff, -.24, 0, .08, .2, 0, .5], [ico(.24), 0x7a4a8a, 0, -.35]]),
@@ -34,6 +37,12 @@ const GIANTS = {
   cloche: () => [solid([[lathe([[1.6, -1.4], [1.35, -1], [1, .2], [.75, 1], [0, 1.35]], 20), 0xe5a92f], [tor(1.55, .14, 8, 22), 0xffd15c, 0, -1.35, 0, Math.PI / 2], [tor(1.05, .07, 6, 22), 0xffd15c, 0, .1, 0, Math.PI / 2], [tor(.35, .12), 0x7b5a22, 0, 1.6], [sph(.35), 0x7b5a22, 0, -1.4]]), 1.7, 3.6],
   geodeG: () => { const p = [[new THREE.SphereGeometry(2.2, 16, 12, 0, TAU, Math.PI / 2, Math.PI / 2), 0x6f6066, 0, .3], [cyl(1.95, 1, .4, 16), 0x7a35d9, 0, .2]]; for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * 1.6; p.push([cone(.3, 1.5 - r * .3, 5), i % 3 ? 0xb985ff : 0xf3dcff, Math.cos(a) * r, .8, Math.sin(a) * r, Math.sin(a) * r * .25, 0, -Math.cos(a) * r * .25]); } return [solid(p, MATGLOW), 1.9, 3.2]; },
   tiki: () => [solid([[box(2.6, 3.8, 2.2), 0x6a5a58], [box(2.9, .5, 2.5), 0x87736e, 0, 1.7], [box(2.9, .4, 2.5), 0x87736e, 0, -1.8], [box(.6, 1.4, .7), 0x87736e, 0, .1, 1.2], [box(.6, .35, .2), 0xff7a2d, .7, .75, 1.1], [box(.6, .35, .2), 0xff7a2d, -.7, .75, 1.1], [box(1.6, .5, .2), 0x2a1f22, 0, -1.1, 1.1], ...[-.5, 0, .5].map(x => [box(.25, .25, .25), 0xfff3d6, x, -1, 1.15])]), 1.95, 4],
+  casier: () => { const p = [[box(3.2, .25, 2.2), 0x8a5a34, 0, -1]]; for (const x of [-1.5, -.5, .5, 1.5]) p.push([tor(1.05, .1, 6, 14, Math.PI), 0xa86f3e, x, -.9, 0, 0, Math.PI / 2, 0]); for (let i = 0; i < 7; i++) { const a = i / 6 * Math.PI; p.push([box(3.2, .1, .1), 0xc08a50, 0, -.9 + Math.sin(a) * 1.08, Math.cos(a) * 1.08]); } p.push([sph(.5, 10, 8), 0xe8433f, .2, -.5, 0, 0, 0, 0, 1.6, .6, .8], [sph(.28, 8, 6), 0xff6a50, 1.1, -.4, .4], [sph(.28, 8, 6), 0xff6a50, 1.1, -.4, -.4], [sph(.4, 12, 8), 0xffc21a, -1, .7, .6]); return [solid(p), 1.2, 2.4]; },
+  baleine: () => {
+    const b = 0x3f7fb5, m = solid([[sph(2.3, 22, 16), b, 0, 0, 0, 0, 0, 0, 1, .85, 1.75], [sph(2.2, 20, 12), 0xe8f2f5, 0, -.35, .35, 0, 0, 0, .93, .75, 1.6], [cone(1.1, 3.4, 12), b, 0, .25, -4.4, -Math.PI / 2 - .12, 0, 0, 1, 1, .8], ...[-1, 1].flatMap(s => [[sph(1, 12, 8), 0x346d9c, s * 1.1, .6, -6, 0, s * -.5, 0, 1.3, .16, .65], [sph(1, 12, 8), 0x346d9c, s * 2.5, -.6, .8, 0, s * .5, s * -.35, 1.25, .16, .6], [sph(.3, 10, 8), 0xffffff, s * 1.75, .35, 2.35], [sph(.17, 8, 6), 0x10222e, s * 1.93, .37, 2.5]]), [cyl(.22, .28, .16), 0x2c5c85, 0, 1.95, .8]]);
+    const net = []; for (let i = 0; i < 6; i++) { const z = -2.6 + i * 1.05, r = 2.36 * Math.sqrt(1 - (z / 4.1) ** 2); net.push([tor(r, .07, 5, 22), 0x1f6f68, 0, 0, z, 0, 0, 0, 1, .87, 1]); } for (let i = 0; i < 7; i++) net.push([tor(2.36, .06, 5, 26), 0x2f8f83, 0, 0, 0, 0, Math.PI / 2, i * Math.PI / 7, 1.75, .9, 1]);
+    const n = solid(net); m.add(n); m.userData.net = n; return [m, 2.2, 4.4];
+  },
   nautilette: () => [solid([[sph(2, 20, 14), 0xf2c230, 0, 0, 0, 0, 0, 0, 1, .95, 2], [cyl(.9, 1.1, 1.3), 0xe0a81c, 0, 2.2, .3], [cyl(.95, .95, .2), 0xc2402e, 0, 2.9, .3], [cyl(.12, .12, 1.4), 0x7a858c, .4, 3.4, .3], [box(.5, .2, .2), 0x7a858c, .4, 4.05, .45], [sph(1.05, 16, 12), 0x9fe8ff, 0, .2, 3.1], [tor(1.05, .16, 8, 22), 0xc2402e, 0, .2, 3.15], ...[1.3, -.3].flatMap(z => [-1, 1].map(s => [tor(.42, .11, 6, 16), 0xc2402e, s * 1.88, .2, z, 0, Math.PI / 2])), [box(3.6, .16, 1), 0xc2402e, 0, 0, -3.2], [box(.16, 3, 1), 0xc2402e, 0, .2, -3.2], ...[0, 1, 2].map(i => [box(.35, 1.7, .12), 0xd9a520, 0, 0, -4.2, 0, 0, i * 1.05])]), 2.1, 5.4],
 };
 
@@ -43,7 +52,14 @@ function wreckMesh() {
   p.push([box(3.6, .16, 5), 0x6b4a34, 0, 2.5, -1], [box(2, 1.8, 2.2), 0xd8cdb4, 0, 3.4, -2.2], [box(2.3, .2, 2.5), 0xc2402e, 0, 4.4, -2.2], [cyl(.45, .5, 1.6), 0xc2402e, 0, 5.2, -2.6], [cyl(.47, .47, .3), 0xffffff, 0, 5.4, -2.6], [cyl(.12, .18, 5), 0x6b4a34, .2, 4.4, 2.2, .3, 0, .2], [box(.5, .5, .1), 0x9fe8ff, .5, 3.6, -1.08], [box(.5, .5, .1), 0x9fe8ff, -.5, 3.6, -1.08]);
   const m = solid(p); m.rotation.z = .22; const g = new THREE.Group(); g.add(m); return g;
 }
+// Algues : la hauteur suit la repousse. Matériau partagé, jamais libéré.
+const KELPMAT = toon({ sway: .014, rim: .5, glow: .06 }, { side: THREE.DoubleSide });
+const kelpGeo = () => { const p = [[cyl(.06, .12, 6, 6), 0x6b7a22, 0, 3]]; for (let i = 0; i < 11; i++) { const a = i * 2.4, y = .5 + i * .52; p.push([sph(.55, 6, 4), i % 3 ? 0x7fa82c : 0xb7b534, Math.cos(a) * .5, y, Math.sin(a) * .5, 0, -a, .55, 1.15, .1, .38], [sph(.11, 6, 5), 0xf0c84a, Math.cos(a) * .12, y - .1, Math.sin(a) * .12]); } return fuse(p); };
+/** Bouquet d'algues : spots = [[x, z, échelle, hauteur]]. */
+function kelpMesh(spots) { const m = new THREE.InstancedMesh(kelpGeo(), KELPMAT, spots.length); spots.forEach(([x, z, s, h], i) => m.setMatrixAt(i, M4.compose(P3.set(x, 0, z), Q.setFromEuler(EU.set(0, rnd(TAU), 0)), S3.set(s, h, s)))); m.castShadow = true; m.frustumCulled = false; return m; }
 const CUTMESH = {
+  algue: () => kelpMesh(Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, r = Math.sqrt(i / 11) * 2.7; return [Math.cos(a) * r, Math.sin(a) * r, rnd(.8, 1.1), rnd(.55, .85)]; })),
+  filet: () => { const p = [[cyl(.9, 1.2, .5), 0x5f6b48, 0, .2], [cyl(.12, .16, 4), 0x6b4a34, 0, 2]]; for (let i = 0; i < 10; i++) { const a = i * TAU / 10; for (const s of [-1, 1]) p.push([cyl(.04, .04, 3.6, 5), s > 0 ? 0x2f8f83 : 0x1f6f68, Math.cos(a) * .62, 1.95, Math.sin(a) * .62, Math.sin(a) * -.32, 0, Math.cos(a) * .32 + s * .1]); } for (const [y, r] of [[.6, 1.15], [1.5, .85], [2.5, .55]]) p.push([tor(r, .05, 5, 16), 0x3fb8a6, 0, y, 0, Math.PI / 2]); p.push([sph(.32, 10, 8), 0xff8a2a, 0, 4.1], [sph(.22, 8, 6), 0xff8a2a, .9, .9, .3], [sph(.22, 8, 6), 0xff8a2a, -.8, 1, -.4]); return solid(p); },
   epave: wreckMesh,
   roche: () => { const p = [[ico(3, 1), 0x4b3c44, 0, .6, 0, 0, 0, 0, 1, .8, 1]]; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 1.4 + (i % 3) * .5; p.push([cone(.32, 1.8, 5), i % 2 ? 0xff7ae0 : 0xd65cff, Math.cos(a) * r, 2.3, Math.sin(a) * r, Math.sin(a) * .5, 0, -Math.cos(a) * .5]); } return solid(p, MATGLOW); },
   chaine: () => { const p = [[cyl(1, 1.3, .7), 0x4a5560, 0, .3]]; for (let i = 0; i < 6; i++) p.push([tor(.34, .11, 6, 12), 0x8496a5, 0, .9 + i * .52, 0, 0, i % 2 ? Math.PI / 2 : 0, 0, 1, 1.25, 1]); return solid(p); },
@@ -124,7 +140,7 @@ function buildZone(z) {
   zone = z; zoneRoot = new THREE.Group(); scene.add(zoneRoot); const K = z.look, own = m => (m.userData.ownMat = true, m);
   const D = decor = { corals: [], geysers: [], cur: [], cuts: [] };
   hemi.intensity = K.hemi; sun.intensity = K.sun; U.uCaus.value = K.caustic; Post.mix.uniforms.dk.value = z.dark ? .7 : 0;
-  hemi.color.set(z.dark ? 0x5f9ad0 : z.id === 'volcan' ? 0xffc9b0 : 0xd8faff); sun.color.set(z.id === 'volcan' ? 0xffb68a : 0xfff3d6);
+  hemi.color.set(z.dark ? 0x5f9ad0 : K.hemiC || 0xd8faff); sun.color.set(K.sunC || 0xfff3d6);
   Base.lamps.forEach(l => l.intensity = z.dark ? 95 : z.id === 'volcan' ? 40 : 0);
 
   // Fond : plat dans l'arène, dunes puis falaises au-delà.
@@ -152,6 +168,8 @@ function buildZone(z) {
   const rk = new THREE.Color(K.rock), rocks = [];
   for (let i = 0; i < 70; i++) { const s = Math.floor(rnd(4)), t = rnd(-46, 46), o = rnd(3, 9), x = s === 0 ? -ARENA - o : s === 1 ? ARENA + o : t, y = s < 2 ? t + 4 : s === 2 ? -ARENA - o : SOUTH + o; rocks.push([ico(rnd(1.4, 4), 1), rk.clone().multiplyScalar(rnd(.75, 1.2)).getHex(), x, rnd(0, 1.5) + Math.max(0, o - 4) * .5, y, rnd(3), rnd(3), 0, 1, rnd(.7, 1.6), 1]); }
   zoneRoot.add(solid(rocks, MATDECO));
+  // Algues géantes en bordure, hors du terrain et jamais devant la caméra (côté sud).
+  if (z.kelp) zoneRoot.add(kelpMesh(Array.from({ length: 110 }, (_, i) => { const o = rnd(1.5, 11), t = rnd(-46, 24), s = i % 3; return [s === 0 ? -ARENA - o : s === 1 ? ARENA + o : rnd(-46, 46), s < 2 ? t : -ARENA - o, rnd(1.2, 1.9), rnd(1.5, 2.6)]; })));
   // Coraux qui poussent quand le sol est propre
   const shapes = [
     c => { const p = []; for (let i = 0; i < 6; i++) { const a = i * TAU / 6, l = .3 + (i % 3) * .12; p.push([cyl(.08, .15, 1.5, 6), c, Math.cos(a) * l * .9, .7, Math.sin(a) * l * .9, Math.sin(a) * .5, 0, -Math.cos(a) * .5], [sph(.15, 6, 5), 0xffffff, Math.cos(a) * l * 2.05, 1.42, Math.sin(a) * l * 2.05]); } return fuse(p); },
@@ -168,7 +186,7 @@ function buildZone(z) {
   { const fc = [0xffa23f, 0x3fc8ff, 0xff4f6d, 0xfff04a]; const m = own(new THREE.InstancedMesh(fuse([[sph(.3, 8, 6), 0xffffff, 0, 0, 0, 0, 0, 0, .5, .8, 1.5], [cone(.26, .42, 4), 0xffffff, 0, 0, -.58, Math.PI / 2, 0, 0, .4, 1, 1], [sph(.06, 5, 4), 0x111111, .13, .06, .28], [sph(.06, 5, 4), 0x111111, -.13, .06, .28]]), toon({ rim: .6, glow: z.dark ? .5 : 0 }), 150)); m.frustumCulled = false;
     D.fish = { m, list: Array.from({ length: 150 }, (_, i) => { const sc = Math.floor(i / 15); m.setColorAt(i, colD.set(fc[sc % 4])); return { sc, a: rnd(-.35, .35), r: rnd(-1.6, 1.6), y: rnd(-1, 1), s: rnd(.7, 1.3) }; }), schools: Array.from({ length: 10 }, () => ({ x: rnd(-24, 24), z: rnd(-28, 16), r: rnd(6, 14), y: rnd(3.5, 8), w: rnd(.15, .35) * (rnd() < .5 ? -1 : 1), p: rnd(TAU) })) }; m.count = 0; zoneRoot.add(m); }
   // Rayons de lumière
-  if (!z.dark) { const rm = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, c: { value: new THREE.Color(z.id === 'volcan' ? 0xff9a6a : 0xd9fff6) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;uniform vec3 c;varying vec2 u;varying float k;void main(){float e=smoothstep(0.,.5,u.x)*smoothstep(1.,.5,u.x);float a=e*u.y*(1.-u.y*.35)*(.55+.45*sin(uTime*.6+k));gl_FragColor=vec4(c,a*.13);}' });
+  if (!z.dark) { const rm = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, c: { value: new THREE.Color(K.rayC || 0xd9fff6) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 u;varying float k;void main(){u=uv;k=modelMatrix[3].x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float uTime;uniform vec3 c;varying vec2 u;varying float k;void main(){float e=smoothstep(0.,.5,u.x)*smoothstep(1.,.5,u.x);float a=e*u.y*(1.-u.y*.35)*(.55+.45*sin(uTime*.6+k));gl_FragColor=vec4(c,a*.13);}' });
     for (let i = 0; i < 12; i++) { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(rnd(3, 7), 30), rm)); m.position.set(rnd(-36, 36), 12, rnd(-36, 14)); m.rotation.set(0, rnd(-.4, .4), .3); zoneRoot.add(m); } }
   // Courants
   for (const c of z.currents) { const w = c.z1 - c.z0, m = own(new THREE.Mesh(new THREE.PlaneGeometry(ARENA * 2 + 8, w), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, d: { value: Math.sign(c.fx) } }, transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float uTime,d;varying vec2 u;void main(){float y=u.y*7.,r=floor(y),o=fract(sin(r*37.7)*91.3);float x=fract(u.x*(2.+o*2.)-d*uTime*(.18+o*.16)+o);x=d>0.?x:1.-x;float s=smoothstep(.0,.9,x)*step(x,.92)*smoothstep(.5,.1,abs(fract(y)-.5));gl_FragColor=vec4(.85,1.,1.,(s*.4+.06)*smoothstep(0.,.12,u.y)*smoothstep(1.,.88,u.y));}` }))); m.rotation.x = -Math.PI / 2; m.position.set(0, .16, (c.z0 + c.z1) / 2); zoneRoot.add(m); }
@@ -185,7 +203,7 @@ function buildZone(z) {
   for (const [x, y, r] of z.lava || []) { const m = own(new THREE.Mesh(new THREE.CircleGeometry(r, 28), lavaM())); m.rotation.x = -Math.PI / 2; m.position.set(x, .12, y); zoneRoot.add(m); const p = []; for (let i = 0; i < 14; i++) { const a = i * TAU / 14; p.push([ico(rnd(.35, .7)), 0x3a2d32, Math.cos(a) * r, .1, Math.sin(a) * r, rnd(3), rnd(3)]); } const c = solid(p); c.position.set(x, 0, y); zoneRoot.add(c); }
   for (const [x, y] of z.geysers || []) { const mat = new THREE.MeshBasicMaterial({ color: 0x552010 }), g = own(new THREE.Mesh(new THREE.CircleGeometry(1.1, 18), mat)); g.rotation.x = -Math.PI / 2; g.position.set(x, .55, y); zoneRoot.add(g); const c = solid([[cyl(1.2, 2, .9, 12, 1), 0x5a474d, 0, .05]]); c.position.set(x, 0, y); zoneRoot.add(c); const ring = own(new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 40), new THREE.MeshBasicMaterial({ color: 0xff5a36, transparent: true, opacity: 0, depthWrite: false }))); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .2, y); zoneRoot.add(ring); D.geysers.push({ x, z: y, mat, ring, t: rnd(6, 16) }); }
   // Éléments à découper
-  for (const c of z.cuts || []) { const m = CUTMESH[c.kind](); m.position.set(c.x, 0, c.z); m.rotation.y = c.rot; zoneRoot.add(m); D.cuts.push({ ...c, max: c.hp, pos: V(c.x, 0, c.z), m, alive: true, hit: 0 }); }
+  for (const c of z.cuts || []) { const m = CUTMESH[c.kind](); m.position.set(c.x, 0, c.z); m.rotation.y = c.rot; zoneRoot.add(m); D.cuts.push({ ...c, max: c.hp, pos: V(c.x, 0, c.z), m, alive: true, hit: 0, grow: 1, wait: 0 }); }
 }
 
 /** Recalcule la carte de saleté depuis les déchets restants. */
@@ -193,7 +211,7 @@ function updateGrime(items, clean, k) {
   grimeT.fill(z01(.62 * (1 - clean * 1.15)));
   const cell = GSIZE / GR, splat = (x, z, r, amp) => { const cx = (x + GSIZE / 2) / cell - .5, cz = (z - 4 + GSIZE / 2) / cell - .5, R = r / cell; for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(GR - 1, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(GR - 1, cx + R); i++) { const d = 1 - ((i - cx) ** 2 + (j - cz) ** 2) / (R * R); if (d > 0) grimeT[j * GR + i] += d * amp; } };
   for (const it of items) if (it.state === 'free' && !it.t.bonus) splat(it.pos.x, it.pos.z, 4.2, .3);
-  for (const c of decor.cuts) if (c.alive) splat(c.x, c.z, c.r + 4, .8);
+  for (const c of decor.cuts) if (c.alive && !c.soft) splat(c.x, c.z, c.r + 4, .8);
   for (let i = 0; i < grime.length; i++) { grime[i] += (Math.min(1, grimeT[i]) - grime[i]) * k; grimePx[i] = grime[i] * 255; }
   grimeTex.needsUpdate = true;
   for (const { m, list } of decor.corals) { list.forEach((c, i) => { c.g += ((1 - grimeAt(c.x, c.z)) * .8 + .35 - c.g) * k; const s = c.s * c.g; m.setMatrixAt(i, M4.compose(P3.set(c.x, -.05, c.z), Q.setFromEuler(EU.set(0, c.r, 0)), S3.setScalar(s))); }); m.instanceMatrix.needsUpdate = true; }

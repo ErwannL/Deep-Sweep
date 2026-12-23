@@ -432,6 +432,7 @@ Chaque zone : un **gimmick physique**, un **outil signature**, un **objet géant
 - **Outils signature :** cisaille rotative, désalgueur, filet à quatre coins.
 - **Créature :** les loutres de mer chapardeuses, les hippocampes à atteler.
 - **Fin de zone :** libérer la « Baleine prisonnière » emmêlée dans des filets fantômes (opération coop, récompense : la baleine devient un « ascenseur » vers la surface).
+- **Dans le prototype :** huit touffes d'algues ralentissent plongeurs, objets et charges, et bouchent la buse après trois secondes. On les coupe avec « action » (deux paquets d'algues à vendre) ; elles repoussent en 30 à 60 s, puis plus du tout dès 90 % de propreté. Trois filets retiennent la baleine : les couper la libère contre une prime. Objet géant ajouté : un casier à homards (2 joueurs). Restent à faire : outils signature, loutres, hippocampes, baleine-ascenseur.
 - **Durée :** 2 h.
 
 ### 4. Le Volcan Sous-Marin — *« Ça chauffe »*
@@ -650,9 +651,9 @@ Répliquer 1 000 corps rigides en réseau est impossible proprement. Solution en
 **Hors-scope prototype :** construction libre, tri, robots, événements (un seul événement scripté éventuellement : le poulpe voleur), oxygène (désactivé), sauvegarde.
 
 ### État du prototype navigateur (v2)
-Le prototype dépasse désormais ce périmètre. Sont **jouables** : 4 zones sur 6 (Lagon, Cimetière, Volcan, Fosse), découpe d'épaves, oxygène et sauvetage, lots triés, compacteur, crabes Pinçou, aimant, 12 améliorations à niveaux, contrats et étoiles, 6 événements, sauvegarde.
+Le prototype dépasse désormais ce périmètre. Sont **jouables** : 5 zones sur 6 (Lagon, Cimetière, Forêt d'Algues, Volcan, Fosse), découpe d'épaves, algues qui repoussent, oxygène et sauvetage, lots triés, compacteur, crabes Pinçou, aimant, 12 améliorations à niveaux, contrats et étoiles, 6 événements, sauvegarde.
 
-**Pas encore prototypé** : construction libre, trieuse, grue à 3 postes, sous-marin à postes, Forêt d'Algues, Cité Engloutie, créatures à atteler, nage verticale (les plongeurs restent à hauteur fixe), multijoueur en ligne.
+**Pas encore prototypé** : construction libre, trieuse, grue à 3 postes, sous-marin à postes, outils et créatures de la Forêt d'Algues, Cité Engloutie, créatures à atteler, nage verticale (les plongeurs restent à hauteur fixe), multijoueur en ligne.
 
 ### Questions à valider en playtest
 1. Le ramassage manuel est-il satisfaisant (feel de la pince, sons) ?

@@ -62,7 +62,8 @@ function draw(dt) {
   wall += dt; const t = wall; U.uTime.value = t;
   for (const it of items) if (it.state === 'free' || it.state === 'held') it.spin += dt * Math.min(2.5, it.vel.length() * .6 + (it.t.float ? .25 : 0)) * (it.state === 'held' ? .3 : 1);
   drawItems(); drawPlayers(dt, t); drawBase(dt, t); drawHose(dt, t); drawDecor(t, G.mode === 'lobby' ? .75 : G.clean); for (const g of giants) if (g.alive) g.m.position.copy(g.pos), g.m.rotation.z = Math.sin(t * 2) * .05 * g.vis;
-  for (const c of decor.cuts) if (c.alive) c.m.position.set(c.x + (c.hit ? rnd(-.07, .07) : 0), 0, c.z + (c.hit ? rnd(-.07, .07) : 0));
+    else if (g.away) { g.away += dt; const a = g.away; g.m.position.set(g.pos.x + Math.sin(a * .8) * 4, g.y + a * a * .35, g.pos.z + a * 2.2); g.m.rotation.set(-Math.min(.6, a * .2), g.m.rotation.y, Math.sin(a * 2) * .15); if (Math.random() < dt * 20) bubble(g.m.position.x, g.m.position.y, g.m.position.z, .3); if (a > 9) { g.away = 0; g.m.visible = false; } }
+  for (const c of decor.cuts) if (c.alive) c.m.position.set(c.x + (c.hit ? rnd(-.07, .07) : 0), 0, c.z + (c.hit ? rnd(-.07, .07) : 0)), c.soft && c.m.scale.set(1, c.grow, 1);
   for (const b of zone.bubbles) if (Math.random() < dt * 14) bubble(b[0] + rnd(-1, 1), .4, b[1] + rnd(-1, 1), .22, 2.6); if (zone.volcano && Math.random() < dt * 12) Spk.add(zone.volcano.x + rnd(-1.5, 1.5), 9, zone.volcano.z + rnd(-1.5, 1.5), rnd(-3, 3), rnd(6, 13), rnd(-3, 3), rnd(.08, .22), rnd(1, 2.4), 0xff8a2d);
   Bub.update(dt); Spk.update(dt); snow.step(dt);
   for (let i = popups.length - 1; i >= 0; i--) { const p = popups[i]; p.life -= dt; p.p.y += dt * 2.4; p.L.d.style.opacity = Math.min(1, p.life * 2.5); if (p.life <= 0) { p.L.kill(); popups.splice(i, 1); } }
@@ -80,4 +81,4 @@ function loop(now) {
   UI.tick(dt); Sound.tick(); draw(dt);
 }
 Save.load(); applyOpts(); resize(); applyUpgrades(); { let i = 0; while (i + 1 < ZONES.length && Save.unlocked(i + 1)) i++; UI.sel = i; } UI.lobby(); requestAnimationFrame(loop);
-window.__ds = { G, Events, Save, UI, step(n, dt = 1 / 30) { for (let i = 0; i < n && G.mode === 'play'; i++) update(dt); }, draw, get players() { return players; }, get items() { return items; }, get giants() { return giants; }, get decor() { return decor; }, nozzle, BELT, V, dXZ, COMPTOIR, joined, startZone, grabOption, cutTarget, locked, price, buy };
+window.__ds = { G, Events, Save, UI, step(n, dt = 1 / 30) { for (let i = 0; i < n && G.mode === 'play'; i++) update(dt); }, draw, get players() { return players; }, get items() { return items; }, get giants() { return giants; }, get decor() { return decor; }, nozzle, BELT, V, dXZ, COMPTOIR, joined, startZone, grabOption, cutTarget, kelpAt, locked, price, buy };

@@ -20,9 +20,10 @@ Double-cliquer sur `index.html` (Chrome, Edge ou Firefox). Aucune installation, 
 Chaque joueur doit écrire son **pseudo** sur sa place à l'accueil avant de plonger (« Appeler » en tire un au hasard) ; il est retenu pour la fois suivante.
 
 ## Contenu
-- **4 zones** à débloquer, chacune avec sa mécanique : le Lagon (courant), le Cimetière des Bateaux (épaves à découper), le Volcan (geysers, lave), la Fosse Abyssale (obscurité, baudroie, *Nautilette* enchaînée).
-- **22 types d'objets**, dont le nombre augmente avec celui des joueurs (`DENSITY`), et **8 objets géants** à porter à plusieurs.
+- **5 zones** à débloquer, chacune avec sa mécanique : le Lagon (courant), le Cimetière des Bateaux (épaves à découper), la Forêt d'Algues (algues qui repoussent, baleine à libérer), le Volcan (geysers, lave), la Fosse Abyssale (obscurité, baudroie, *Nautilette* enchaînée).
+- **25 types d'objets**, dont le nombre augmente avec celui des joueurs (`DENSITY`), et **10 objets géants** : 9 à porter à plusieurs, et la baleine, à libérer de ses filets.
 - **Le fond se nettoie là où vous nettoyez** : sable, coraux et poissons reviennent localement.
+- **Algues** (Forêt) : elles freinent plongeurs, objets et charges, et bouchent la buse. Maintenir « action » les coupe et donne des paquets d'algues à vendre ; elles repoussent tant que la zone n'est pas propre à 90 %.
 - **Aspirateur à 2 postes**, cuve, levier, convoyeur qui se bloque, **compacteur** ; Bob le robot tient les postes vides.
 - **12 améliorations à niveaux**, conservées d'une zone à l'autre, dont l'aimant et les **crabes Pinçou** qui ramassent seuls.
 - **Oxygène** (désactivable), panne d'air et sauvetage entre collègues.
@@ -48,6 +49,6 @@ Nécessitent Node et Playwright (Chromium).
 node tests/features.js
 ```
 ```bash
-node tests/playthrough.js 3 4
+node tests/playthrough.js 4 4
 ```
-Le premier vérifie chaque mécanique et les menus. Le second fait nettoyer une zone (0 à 3) par 1 à 4 bots jusqu'à 100 %.
+Le premier vérifie chaque mécanique et les menus. Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %.
