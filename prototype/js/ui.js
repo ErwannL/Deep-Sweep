@@ -1,0 +1,114 @@
+// Interface : menus, affichage tête haute, radio, entrées clavier / manette / tactile.
+'use strict';
+
+const $ = id => document.getElementById(id);
+// ---------- Entrées ----------
+const keys = {}; let touchIn = { x: 0, z: 0, grab: false, act: false, honk: false };
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = true; if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (e.code === 'Enter' && G.mode === 'play')) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
+addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest) UI.pause(); });
+addEventListener('pointerdown', () => Sound.init());
+const KB = [
+  { up: ['KeyW', 'KeyZ'], down: ['KeyS'], left: ['KeyA', 'KeyQ'], right: ['KeyD'], grab: ['KeyF'], act: ['KeyG'], honk: ['KeyH'], k: ['F', 'G'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], grab: ['Enter', 'NumpadEnter'], act: ['ShiftRight', 'Numpad0'], honk: ['ControlRight', 'Slash'], k: ['Entrée', 'Maj droite'] },
+];
+const NONE = { x: 0, z: 0, grab: false, act: false, honk: false }, held = a => a.some(k => keys[k]);
+const padsList = () => { try { return [...navigator.getGamepads()].filter(Boolean); } catch (e) { return []; } };
+function readInput(s) {
+  if (s.kind === 'kb') { const m = KB[s.i]; return { x: held(m.right) - held(m.left), z: held(m.down) - held(m.up), grab: held(m.grab), act: held(m.act), honk: held(m.honk) }; }
+  if (s.kind === 'touch') return touchIn;
+  const g = padsList().find(p => p.index === s.i); if (!g) return NONE; const b = i => !!(g.buttons[i] && g.buttons[i].pressed);
+  let x = g.axes[0] || 0, z = g.axes[1] || 0; if (Math.hypot(x, z) < .22) x = z = 0; if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) z = -1; if (b(13)) z = 1;
+  return { x, z, grab: b(0), act: b(2) || b(1), honk: b(3), start: b(9) };
+}
+const keyNames = s => s.kind === 'kb' ? KB[s.i].k : s.kind === 'touch' ? ['Attraper', 'Action'] : ['A', 'X'];
+const srcName = s => s.kind === 'kb' ? `Clavier ${s.i + 1}` : s.kind === 'touch' ? 'Tactile' : `Manette ${s.i + 1}`;
+const sources = () => [{ kind: 'kb', i: 0 }, { kind: 'kb', i: 1 }, { kind: 'touch', i: 0 }, ...padsList().map(g => ({ kind: 'gp', i: g.index }))];
+const same = (a, b) => a.kind === b.kind && a.i === b.i;
+function setupTouch() {
+  const st = $('stick'), nub = st.firstChild; let id = null; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 52, y = (e.clientY - r.top - r.height / 2) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } touchIn.x = l < .2 ? 0 : x; touchIn.z = l < .2 ? 0 : y; nub.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
+  st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); mv(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+  const up = e => { if (e.pointerId === id) { id = null; touchIn.x = touchIn.z = 0; nub.style.transform = ''; } }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  for (const [b, k] of [['tGrab', 'grab'], ['tAct', 'act'], ['tHonk', 'honk']]) { const e = $(b); e.addEventListener('pointerdown', ev => { touchIn[k] = true; try { e.setPointerCapture(ev.pointerId); } catch (x) { /* pointeur déjà relâché */ } }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, () => { touchIn[k] = false; }); }
+}
+
+const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const UI = {
+  q: [], rT: 0, tT: 0, memo: 50, sel: 0, prev: {}, cache: {},
+  set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } },
+  toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; this.tT = 2.6; },
+  radio(list, now) { if (now) this.q = []; this.q.push(...list); if (now) this.rT = 0; },
+
+  // ---------- Accueil ----------
+  lobby() {
+    G.mode = 'lobby'; Sound.music = null; Sound.vacuum(0); this.q = []; this.rT = 0; $('radio').classList.remove('on'); $('panel').hidden = $('hud').hidden = $('touch').hidden = true; $('lobby').hidden = false; document.body.classList.remove('touching');
+    players.forEach(p => { freeTree(p.g); p.L.kill(); if (p.H) p.H.kill(); }); players = []; crabs.forEach(c => freeTree(c.m)); crabs = []; this.pick(this.sel, true);
+  },
+  pick(i, force) { if (i < 0 || i >= ZONES.length || !Save.unlocked(i) || (i === this.sel && !force)) return; this.sel = i; loadZone(i); this.drawLobby(); },
+  drawLobby() {
+    $('zones').innerHTML = ZONES.map((z, i) => { const u = Save.unlocked(i), s = Save.d.stars[z.id] || 0, b = Save.d.best[z.id]; return `<button class="zone ${i === this.sel ? 'on' : ''}" style="--z:${hex(z.look.clean)}" data-z="${i}" ${u ? '' : 'disabled'}><span>${z.nom}</span><span class="stars">${starTxt(s)}</span><small>${u ? (b ? `Record ${mmss(b)}` : z.sous) : 'Nettoyez la zone précédente'}</small><small class="g">${u ? z.gimmick : ''}</small></button>`; }).join('');
+    $('slots').innerHTML = [0, 1, 2, 3].map(i => joined[i] ? `<button class="slot on" style="--c:${hex(COLORS[i])}" data-s="${i}">J${i + 1} · ${srcName(joined[i])}</button>` : `<button class="slot" data-s="${i}">Place libre</button>`).join('');
+  },
+  join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { joined.push(s); Sound.honk(joined.length - 1); this.drawLobby(); } },
+  leave(s) { const i = joined.findIndex(j => same(j, s)); if (i >= 0) { joined.splice(i, 1); this.drawLobby(); } },
+  dive(i = this.sel) { if (!joined.length) this.join(matchMedia('(pointer:coarse)').matches ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); this.sel = i; startZone(i); },
+  start() {
+    $('lobby').hidden = $('panel').hidden = true; $('hud').hidden = false; const t = joined.some(j => j.kind === 'touch'); $('touch').hidden = !t; document.body.classList.toggle('touching', t); this.memo = 70; G.shake = 0; camInit = false;
+    $('divers').innerHTML = players.map(p => `<div class="diver" style="--c:${hex(COLORS[p.idx])}"><span></span><div class="air"><i></i></div></div>`).join(''); players.forEach((p, i) => { p.card = $('divers').children[i]; });
+    this.cache = {}; this.cs = null; this.toast(G.N === 1 ? 'Seul en plongée : Bob s’occupe de la cuve' : `${G.N} plongeurs, au travail`);
+  },
+
+  // ---------- Panneaux ----------
+  panel(html, back) { $('panel').innerHTML = `<div class="card">${html}</div>`; $('panel').hidden = false; this.back = back; this.foc = 0; this.focus(0); },
+  focus(d) { const b = [...$('panel').querySelectorAll('button')]; if (!b.length) return; b.forEach(x => x.classList.remove('foc')); this.foc = (this.foc + d + b.length) % b.length; b[this.foc].classList.add('foc'); },
+  close() { $('panel').hidden = true; const b = this.back; this.back = null; if (b) b(); },
+  pause() { if (G.mode !== 'play') return; G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); },
+  help() { const b = this.back, m = G.mode; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr><tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr></table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
+  options() {
+    const m = G.mode, c = (k, t) => `<label for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${G.opts[k] ? 'checked' : ''}></label>`, r = (k, t) => `<label for="o-${k}">${t}<input type="range" id="o-${k}" min="0" max="1" step=".05" value="${G.opts[k]}"></label>`;
+    this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
+    for (const k of ['sfx', 'music', 'o2', 'events', 'quality']) $('o-' + k).addEventListener('input', e => { G.opts[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; applyOpts(); });
+  },
+  end() {
+    G.mode = 'end'; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
+    const honours = G.N > 1 ? `<p>Employé du mois : J${best(p => p.st.sold).idx + 1}.${G.stats.sucked ? ` Recycleur en chef : J${best(p => p.st.sucked).idx + 1}.` : ''}${players.some(p => p.st.ko) ? ` Tête en l'air : J${best(p => p.st.ko).idx + 1}.` : ''}</p>` : '';
+    this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>J${p.idx + 1}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`, null);
+  },
+  act(a, el) {
+    if (a === 'resume' || a === 'close') this.close(); else if (a === 'again') { this.back = null; this.dive(G.zi); } else if (a === 'next') { this.back = null; this.dive(G.zi + 1); } else if (a === 'help') this.help(); else if (a === 'opts') this.options(); else if (a === 'quit') { this.back = null; Events.stop(); Save.write(); this.lobby(); }
+    else if (a === 'wipe') { if (el.dataset.sure) { Save.reset(); this.back = null; this.sel = 0; this.lobby(); } else { el.dataset.sure = 1; el.textContent = 'Tout effacer, vraiment ?'; } }
+  },
+  key(c) {
+    if (!$('panel').hidden) { if ((c === 'Escape' || c === 'KeyP') && this.back !== null) this.close(); return; }
+    if (c === 'Escape' || c === 'KeyP') this.pause(); if (c === 'Space' && G.mode === 'lobby') this.dive();
+  },
+  /** Navigation dans les menus, au clavier comme à la manette. */
+  nav() {
+    const pan = !$('panel').hidden; if (G.mode === 'play' && !pan) { for (const g of padsList()) { const k = 'st' + g.index, s = !!(g.buttons[9] && g.buttons[9].pressed); if (s && !this.prev[k]) this.pause(); this.prev[k] = s; } return; }
+    if (G.mode === 'outro') return;
+    for (const s of sources()) {
+      if (s.kind === 'touch') continue; const k = s.kind + s.i, i = readInput(s), p = this.prev[k] || (this.prev[k] = {}), dx = Math.abs(i.x) > .5 ? Math.sign(i.x) : Math.abs(i.z) > .5 && pan ? Math.sign(i.z) : 0, st = s.kind === 'gp' && i.start, stP = this.prev['st' + s.i];
+      if (pan) { if (dx && dx !== p.dx) this.focus(dx); if (i.grab && !p.grab) { const b = $('panel').querySelector('.foc'); if (b) { p.grab = true; b.click(); if (s.kind === 'gp') this.prev['st' + s.i] = st; return; } } if (st && !stP && this.back !== null) this.close(); }
+      else if (G.mode === 'lobby') { const inn = joined.some(j => same(j, s)); if (dx && dx !== p.dx && (inn || !joined.length)) this.pick(this.sel + dx); if (i.grab && !p.grab) this.join(s); if (i.act && !p.act && inn) this.leave(s); if (st && !stP) { this.join(s); this.prev['st' + s.i] = true; this.dive(); return; } }
+      p.dx = dx; p.grab = i.grab; p.act = i.act; if (s.kind === 'gp') this.prev['st' + s.i] = st;
+    }
+  },
+  // ---------- Chaque image ----------
+  tick(dt) {
+    this.tT -= dt; if (this.tT <= 0) $('toast').style.opacity = 0;
+    if ((this.rT -= dt) <= 0) { if (this.q.length) { const t = this.q.shift(); $('radioT').textContent = t; $('radio').classList.add('on'); this.rT = 3 + t.length * .045; Sound.talk(); } else $('radio').classList.remove('on'); }
+    if (G.mode !== 'play') return; if ((this.memo -= dt) < 0) { this.memo = rnd(70, 120); if (!this.q.length) this.radio([MEMOS[Math.floor(rnd(MEMOS.length))]]); }
+    this.set('cr', String(Math.floor(G.credits))); const pc = Math.floor(G.clean * 100); this.set('pct', String(pc)); $('fill').style.width = G.clean * 100 + '%'; this.set('tm', mmss(G.time)); this.set('combo', G.combo > 3 ? `Combo ${G.combo}` : '');
+    const e = Events.cur; $('event').hidden = !e; if (e) this.set('event', `${e.titre} · ${Math.ceil(e.left)} s`);
+    const cs = G.contracts.map(c => c.ok + '|' + c.ko + '|' + Math.floor(c.v)).join(); if (cs !== this.cs || !$('contracts').children.length) { this.cs = cs; $('contracts').innerHTML = G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''); }
+    for (const p of players) {
+      const f = clamp(p.o2 / maxO2(), 0, 1), low = G.opts.o2 && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `J${p.idx + 1} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
+      if (!p.H) p.H = label('', () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'hint' }); const kn = keyNames(p.input); let h = ''; if (p.stun <= 0 && p.ko <= 0) { if (nozzle.holder === p) h = nozzle.clog ? `${kn[1]} ×${nozzle.clog} : déboucher` : nozzle.on ? '' : `${kn[1]} : allumer`; else if (p.opt && !p.opt[4]) h = `${kn[0]} : ${p.opt[2]}`; else if (cutTarget(p)) h = `${kn[1]} (maintenir) : découper`; else if (!p.held.length && dXZ(p.pos, CONSOLE) < 2.8) h = `${kn[1]} : puissance ${G.vac.power}/${G.vac.max}`; } p.H.set(h);
+    }
+  },
+};
+$('zones').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) UI.pick(+b.dataset.z); });
+$('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const i = +b.dataset.s; if (joined[i]) UI.leave(joined[i]); else { const s = (matchMedia('(pointer:coarse)').matches ? [{ kind: 'touch', i: 0 }] : []).concat(sources().filter(s => s.kind !== 'touch')).find(s => !joined.some(j => same(j, s))); if (s) UI.join(s); } });
+$('panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) UI.act(b.dataset.a, b); });
+$('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bPause').onclick = () => UI.pause();
+document.querySelectorAll('button').forEach(b => b.addEventListener('keydown', e => { if (e.code === 'Space') e.preventDefault(); }));
+setupTouch();

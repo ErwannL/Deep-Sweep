@@ -1,31 +1,51 @@
-# Deep Sweep — Prototype jouable (MVP)
+# Deep Sweep — Prototype jouable v2
 
-Maquette navigateur pour **valider le fun** avant le portage sur Unreal Engine (voir `../GDD.md` §15).
+Jeu navigateur complet, 1 à 4 joueurs sur le même écran, pour **valider le fun** avant le portage Unreal Engine (voir `../GDD.md`).
 
 ## Lancer
-Double-cliquer sur `index.html` (Chrome, Edge ou Firefox). Aucune installation, fonctionne hors ligne.
+Double-cliquer sur `index.html` (Chrome, Edge ou Firefox). Aucune installation, fonctionne hors ligne. La progression est enregistrée dans le navigateur.
 
-## Joueurs (1 à 4, même écran)
-| Joueur | Bouger | Attraper / interagir | Action |
-|---|---|---|---|
-| Clavier 1 | ZQSD / WASD | F | G |
-| Clavier 2 | Flèches | Entrée | Maj droite |
-| Manettes | Stick gauche | A | X ou B |
+## Commandes
+| Joueur | Nager | Attraper | Action | Appeler |
+|---|---|---|---|---|
+| Clavier 1 | ZQSD / WASD | F | G | H |
+| Clavier 2 | Flèches | Entrée | Maj droite | Ctrl droite |
+| Manettes | Stick gauche | A | X ou B | Y |
+| Tactile | Stick à l'écran | Attraper | Action | Ohé |
 
-Dans le menu, chaque joueur appuie sur **attraper** pour rejoindre, puis **Espace** / **Start**.
+- **Attraper** : ramasser, vendre, acheter, porter un objet géant, tirer le levier, secourir un collègue.
+- **Action** : lancer, allumer la buse, régler la puissance, découper (maintenir), coup de palmes (mains vides).
+- **Échap / P / Start** : pause et options.
 
 ## Contenu
-- Crique de ~150 déchets (6 types) en 6 tas, courant marin, colonne de bulles, objets qui flottent ou coulent.
-- **Pince** : ramasser, lancer (on peut viser le comptoir ou le tapis).
-- **Aspirateur à 2 postes** : buse (attraper puis action pour allumer) + console de puissance. À puissance 4–5, il aspire les collègues et casse les vases. Les caddies bouchent le tuyau (action ×3).
-- **Cuve + levier + convoyeur** vers le comptoir ; les caddies bloquent le tapis (attraper pour débloquer).
-- **Objets géants coop** : coffre (2 porteurs) et statue (3 porteurs).
-- **5 améliorations** sur les pastilles violettes de la base.
-- **Poulpe voleur** (événement) : vole jusqu'à 3 objets précieux ; l'attraper le fait tout lâcher (+20₡), sinon il cache son butin près du bord. Plus fréquent à plusieurs.
-- **Sons** générés (combo de vente qui monte en pitch, aspiration, bouchons…).
-- **Objectif** : 100 % de propreté → la crique reprend ses couleurs, écran de fin avec stats, **R** / **Start** pour rejouer.
+- **4 zones** à débloquer, chacune avec sa mécanique : le Lagon (courant), le Cimetière des Bateaux (épaves à découper), le Volcan (geysers, lave), la Fosse Abyssale (obscurité, baudroie, *Nautilette* enchaînée).
+- **22 types d'objets**, dont le nombre augmente avec celui des joueurs (`DENSITY`), et **8 objets géants** à porter à plusieurs.
+- **Le fond se nettoie là où vous nettoyez** : sable, coraux et poissons reviennent localement.
+- **Aspirateur à 2 postes**, cuve, levier, convoyeur qui se bloque, **compacteur** ; Bob le robot tient les postes vides.
+- **12 améliorations à niveaux**, conservées d'une zone à l'autre, dont l'aimant et les **crabes Pinçou** qui ramassent seuls.
+- **Oxygène** (désactivable), panne d'air et sauvetage entre collègues.
+- **3 contrats par plongée** et **3 étoiles par zone** : propreté, temps, contrats.
+- **6 événements** : poulpe voleur, tourbillon, concours ×3, pluie de pièces, méduses, tempête (désactivables).
+- Musique et sons entièrement synthétisés.
 
-## Fun de 1 à 4 joueurs
-- **Bob le robot** occupe les postes vides : la console reste à puissance 2 et il vide la cuve automatiquement (plus lentement qu'un humain).
-- **Objets géants** : nombre de porteurs requis plafonné au nombre de joueurs, mais vitesse bonifiée quand l'équipe est complète.
-- Caméra partagée qui dézoome pour garder tout le monde à l'écran.
+## Organisation du code
+| Fichier | Rôle |
+|---|---|
+| `js/config.js` | Données et équilibrage : objets, zones, améliorations, contrats |
+| `js/engine.js` | Rendu, matériaux, particules, post-traitement, étiquettes |
+| `js/world.js` | Modèles 3D, base, décor, carte de saleté |
+| `js/game.js` | Simulation et sauvegarde |
+| `js/events.js` | Événements et baudroie |
+| `js/ui.js` | Menus, affichage, entrées |
+| `js/audio.js` | Sons et musique |
+| `js/main.js` | Boucle et animations |
+
+## Tests
+Nécessitent Node et Playwright (Chromium).
+```bash
+node tests/features.js
+```
+```bash
+node tests/playthrough.js 3 4
+```
+Le premier vérifie chaque mécanique et les menus. Le second fait nettoyer une zone (0 à 3) par 1 à 4 bots jusqu'à 100 %.
