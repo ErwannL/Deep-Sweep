@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Sweep</title>
+<meta name="description" content="Jeu coopératif de nettoyage sous-marin, de 1 à 4 joueurs sur le même écran. Gratuit, sans installation.">
+<meta property="og:title" content="Deep Sweep"><meta property="og:image" content="img/accueil.jpg">
+<style>
+:root{color-scheme:dark;--ink:#062a36;--deep:#083a49;--paper:#fff4dd;--buoy:#ff6235;--display:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:#fff;font:17px/1.55 "Nunito","Avenir Next","Segoe UI",system-ui,sans-serif}
+header{min-height:min(88vh,820px);padding:clamp(20px,5vw,64px);display:flex;flex-direction:column;justify-content:space-between;gap:120px;background:linear-gradient(#062a36b3,transparent 45%,#083a49 98%),url(img/accueil.jpg) center/cover}
+h1{font:900 clamp(54px,12vw,150px)/.86 var(--display);letter-spacing:-.045em;margin:0;color:var(--paper);text-shadow:0 .055em 0 var(--buoy),0 .1em 0 #062a3688}
+header p{font-weight:700;margin:0 0 18px;max-width:34em;font-size:clamp(17px,1.8vw,21px);text-shadow:0 2px 6px #000b}
+.cta{display:flex;flex-wrap:wrap;gap:14px}
+.cta a{font:800 19px/1.2 var(--display);text-decoration:none;padding:18px 28px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 #0005}
+.cta a:first-child{background:var(--buoy);color:#2b0d02}.cta a:hover{filter:brightness(1.08)}a:focus-visible{outline:4px solid #ffd02e;outline-offset:3px}
+.meta{font-size:15px!important;margin:16px 0 0!important}
+section{padding:clamp(28px,5vw,64px);max-width:1320px;margin:auto}h2{font:900 clamp(30px,4.4vw,50px)/1.05 var(--display);letter-spacing:-.03em;margin:0 0 22px;color:var(--paper)}
+.zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}figure{margin:0}img{width:100%;display:block;border-radius:16px;aspect-ratio:8/5;object-fit:cover}figcaption{padding-top:8px}figcaption b{font:800 21px var(--display);display:block}
+.light{background:var(--paper);color:var(--ink)}.light h2{color:var(--ink)}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px}ol{padding-left:1.3em;margin:0}li{margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 8px 9px 0;border-bottom:2px solid #062a3622}
+footer{padding:26px clamp(20px,5vw,64px);font-size:14px}footer code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+  <h1>Deep Sweep</h1>
+  <div>
+    <p>Le fond de l'océan est un énorme tas. Videz-le ensemble, de 1 à 4 plongeurs sur le même écran.</p>
+    <div class="cta"><a href="telechargement/@FICHIER@" download>Télécharger le jeu</a><a href="jouer/">Jouer dans le navigateur</a></div>
+    <p class="meta">Version @VERSION@ · @TAILLE@ · Windows, Mac et Linux · gratuit, sans installation</p>
+  </div>
+</header>
+<section>
+  <h2>Quatre zones à nettoyer</h2>
+  <div class="zones">
+    <figure><img src="img/lagon.jpg" alt="Deux plongeurs aspirent des déchets dans le lagon" loading="lazy"><figcaption><b>Le Lagon</b>Un courant traverse la crique et emporte ce qui flotte.</figcaption></figure>
+    <figure><img src="img/cimetiere.jpg" alt="Une épave de bateau au fond de l'eau" loading="lazy"><figcaption><b>Le Cimetière des Bateaux</b>Des épaves entières à découper, puis à revendre.</figcaption></figure>
+    <figure><img src="img/volcan.jpg" alt="Le volcan sous-marin et ses coulées de lave" loading="lazy"><figcaption><b>Le Volcan Sous-Marin</b>Les geysers éjectent tout, la lave vide l'oxygène.</figcaption></figure>
+    <figure><img src="img/fosse.jpg" alt="Deux plongeurs éclairent la fosse obscure" loading="lazy"><figcaption><b>La Fosse Abyssale</b>Dans le noir, une baudroie chasse les plongeurs isolés.</figcaption></figure>
+  </div>
+</section>
+<div class="light"><section class="cols">
+  <div><h2>Lancer le jeu</h2><ol><li>Téléchargez le fichier zip et ouvrez-le.</li><li>Sortez <b>Deep Sweep.html</b> du zip, par exemple sur le bureau.</li><li>Double-cliquez dessus : le jeu s'ouvre dans votre navigateur, même sans Internet.</li></ol></div>
+  <div><h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th></tr><tr><th>Clavier 1</th><td>ZQSD</td><td>F</td><td>G</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td></tr></table></div>
+</section></div>
+<footer>Empreinte SHA-256 du téléchargement : <code>@SHA@</code></footer>
+</body>
+</html>

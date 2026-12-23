@@ -148,6 +148,9 @@ const CONTRACTS = [
   { id: 'cubes', txt: n => `Vendre ${n} cubes compactés`, n: 6, get: s => s.cubes, pay: 110, needs: g => g.lvl('compact') > 0 },
 ];
 
+// Pseudos proposés au hasard, pour qui joue sans clavier.
+const PSEUDOS = ['Bulot', 'Corail', 'Tuba', 'Oursin', 'Crevette', 'Hublot', 'Plancton', 'Bigorneau', 'Sardine', 'Palourde', 'Moussaillon', 'Turbot', 'Étoile', 'Triton', 'Homard', 'Ancre'];
+
 const RADIO = {
   lagon: ['Ici M. Abysso. Bienvenue chez Abysso & Fils. La crique doit briller avant ce soir.', "Prenez la buse orange près de la cuve, puis « action » pour l'allumer.", "Surveillez votre oxygène. Le matériel coûte cher. Vous aussi, un peu."],
   cimetiere: ['Le Rouille-Majesté a coulé avec ma vaisselle. Découpez-moi tout ça.', "Maintenez « action » contre une coque pour la découper. À plusieurs, c'est plus rapide."],

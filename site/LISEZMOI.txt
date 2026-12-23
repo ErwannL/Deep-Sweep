@@ -1,0 +1,14 @@
+DEEP SWEEP
+
+Double-cliquez sur "Deep Sweep.html" : le jeu s'ouvre dans votre navigateur
+(Chrome, Edge ou Firefox récent). Pas d'installation, pas besoin d'Internet.
+
+Clavier 1 : ZQSD pour nager, F attraper, G action, H appeler
+Clavier 2 : flèches, Entrée attraper, Maj droite action
+Manette   : stick, A attraper, X ou B action
+Pause     : Échap
+
+La progression est enregistrée dans votre navigateur. Laissez le fichier au
+même endroit pour la retrouver.
+
+Moteur 3D : three.js, licence MIT (voir three-LICENSE.txt).

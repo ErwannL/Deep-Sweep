@@ -31,6 +31,7 @@ function setupTouch() {
   for (const [b, k] of [['tGrab', 'grab'], ['tAct', 'act'], ['tHonk', 'honk']]) { const e = $(b); e.addEventListener('pointerdown', ev => { touchIn[k] = true; try { e.setPointerCapture(ev.pointerId); } catch (x) { /* pointeur déjà relâché */ } }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, () => { touchIn[k] = false; }); }
 }
 
+const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const UI = {
   q: [], rT: 0, tT: 0, memo: 50, sel: 0, prev: {}, cache: {},
@@ -46,11 +47,17 @@ const UI = {
   pick(i, force) { if (i < 0 || i >= ZONES.length || !Save.unlocked(i) || (i === this.sel && !force)) return; this.sel = i; loadZone(i); this.drawLobby(); },
   drawLobby() {
     $('zones').innerHTML = ZONES.map((z, i) => { const u = Save.unlocked(i), s = Save.d.stars[z.id] || 0, b = Save.d.best[z.id]; return `<button class="zone ${i === this.sel ? 'on' : ''}" style="--z:${hex(z.look.clean)}" data-z="${i}" ${u ? '' : 'disabled'}><span>${z.nom}</span><span class="stars">${starTxt(s)}</span><small>${u ? (b ? `Record ${mmss(b)}` : z.sous) : 'Nettoyez la zone précédente'}</small><small class="g">${u ? z.gimmick : ''}</small></button>`; }).join('');
-    $('slots').innerHTML = [0, 1, 2, 3].map(i => joined[i] ? `<button class="slot on" style="--c:${hex(COLORS[i])}" data-s="${i}">J${i + 1} · ${srcName(joined[i])}</button>` : `<button class="slot" data-s="${i}">Place libre</button>`).join('');
+    const f = document.activeElement, fs = f && f.dataset.n !== undefined && joined[+f.dataset.n] ? [f.id, f.selectionStart] : null;
+    $('slots').innerHTML = [0, 1, 2, 3].map(i => joined[i] ? `<div class="slot on" style="--c:${hex(COLORS[i])}"><input id="name-${i}" data-n="${i}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Votre pseudo" required aria-label="Pseudo du joueur ${i + 1}" value="${esc(joined[i].name || '')}"><small>${srcName(joined[i])}</small><button data-s="${i}" title="Retirer" aria-label="Retirer le joueur ${i + 1}">×</button></div>` : `<button class="slot" data-s="${i}">Place libre</button>`).join(''); if (fs) { const e = $(fs[0]); e.focus(); e.setSelectionRange(fs[1], fs[1]); }
   },
-  join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { joined.push(s); Sound.honk(joined.length - 1); this.drawLobby(); } },
+  join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { const n = Save.d.names[s.kind + s.i]; joined.push({ ...s, name: typeof n === 'string' ? n : '' }); Sound.honk(joined.length - 1); this.drawLobby(); } },
   leave(s) { const i = joined.findIndex(j => same(j, s)); if (i >= 0) { joined.splice(i, 1); this.drawLobby(); } },
-  dive(i = this.sel) { if (!joined.length) this.join(matchMedia('(pointer:coarse)').matches ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); this.sel = i; startZone(i); },
+  dive(i = this.sel) { if (document.activeElement) document.activeElement.blur(); if (!joined.length) this.join(matchMedia('(pointer:coarse)').matches ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); const no = joined.findIndex(j => !j.name);
+    if (no >= 0) { this.tip(`Il manque un pseudo : écrivez-le, ou appuyez sur « appeler » (H, Ctrl droite, Y) pour en tirer un au hasard.`); const e = $('name-' + no); e.focus(); return; }
+    this.sel = i; startZone(i); },
+  tip(t) { const e = $('tip'); e.textContent = t; e.classList.add('warn'); },
+  rename(s, name) { s.name = name; Save.d.names[s.kind + s.i] = name; Save.write(); if (joined.every(j => j.name)) { $('tip').textContent = 'Tout le monde a son pseudo : Espace ou Start pour plonger.'; $('tip').classList.remove('warn'); } },
+  randomName(s) { const l = PSEUDOS.filter(n => !joined.some(j => j.name === n)); this.rename(s, l[Math.floor(rnd(l.length))]); this.drawLobby(); },
   start() {
     $('lobby').hidden = $('panel').hidden = true; $('hud').hidden = false; const t = joined.some(j => j.kind === 'touch'); $('touch').hidden = !t; document.body.classList.toggle('touching', t); this.memo = 70; G.shake = 0; camInit = false;
     $('divers').innerHTML = players.map(p => `<div class="diver" style="--c:${hex(COLORS[p.idx])}"><span></span><div class="air"><i></i></div></div>`).join(''); players.forEach((p, i) => { p.card = $('divers').children[i]; });
@@ -70,8 +77,8 @@ const UI = {
   },
   end() {
     G.mode = 'end'; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
-    const honours = G.N > 1 ? `<p>Employé du mois : J${best(p => p.st.sold).idx + 1}.${G.stats.sucked ? ` Recycleur en chef : J${best(p => p.st.sucked).idx + 1}.` : ''}${players.some(p => p.st.ko) ? ` Tête en l'air : J${best(p => p.st.ko).idx + 1}.` : ''}</p>` : '';
-    this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>J${p.idx + 1}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`, null);
+    const honours = G.N > 1 ? `<p>Employé du mois : ${esc(pname(best(p => p.st.sold).idx))}.${G.stats.sucked ? ` Recycleur en chef : ${esc(pname(best(p => p.st.sucked).idx))}.` : ''}${players.some(p => p.st.ko) ? ` Tête en l'air : ${esc(pname(best(p => p.st.ko).idx))}.` : ''}</p>` : '';
+    this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>${esc(pname(p.idx))}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`, null);
   },
   act(a, el) {
     if (a === 'resume' || a === 'close') this.close(); else if (a === 'again') { this.back = null; this.dive(G.zi); } else if (a === 'next') { this.back = null; this.dive(G.zi + 1); } else if (a === 'help') this.help(); else if (a === 'opts') this.options(); else if (a === 'quit') { this.back = null; Events.stop(); Save.write(); this.lobby(); }
@@ -88,8 +95,8 @@ const UI = {
     for (const s of sources()) {
       if (s.kind === 'touch') continue; const k = s.kind + s.i, i = readInput(s), p = this.prev[k] || (this.prev[k] = {}), dx = Math.abs(i.x) > .5 ? Math.sign(i.x) : Math.abs(i.z) > .5 && pan ? Math.sign(i.z) : 0, st = s.kind === 'gp' && i.start, stP = this.prev['st' + s.i];
       if (pan) { if (dx && dx !== p.dx) this.focus(dx); if (i.grab && !p.grab) { const b = $('panel').querySelector('.foc'); if (b) { p.grab = true; b.click(); if (s.kind === 'gp') this.prev['st' + s.i] = st; return; } } if (st && !stP && this.back !== null) this.close(); }
-      else if (G.mode === 'lobby') { const inn = joined.some(j => same(j, s)); if (dx && dx !== p.dx && (inn || !joined.length)) this.pick(this.sel + dx); if (i.grab && !p.grab) this.join(s); if (i.act && !p.act && inn) this.leave(s); if (st && !stP) { this.join(s); this.prev['st' + s.i] = true; this.dive(); return; } }
-      p.dx = dx; p.grab = i.grab; p.act = i.act; if (s.kind === 'gp') this.prev['st' + s.i] = st;
+      else if (G.mode === 'lobby') { const inn = joined.some(j => same(j, s)); if (dx && dx !== p.dx && (inn || !joined.length)) this.pick(this.sel + dx); if (i.grab && !p.grab) this.join(s); if (i.act && !p.act && inn) this.leave(s); if (i.honk && !p.honk && inn) this.randomName(joined.find(j => same(j, s))); if (st && !stP) { this.join(s); this.prev['st' + s.i] = true; this.dive(); return; } }
+      p.dx = dx; p.grab = i.grab; p.act = i.act; p.honk = i.honk; if (s.kind === 'gp') this.prev['st' + s.i] = st;
     }
   },
   // ---------- Chaque image ----------
@@ -101,13 +108,15 @@ const UI = {
     const e = Events.cur; $('event').hidden = !e; if (e) this.set('event', `${e.titre} · ${Math.ceil(e.left)} s`);
     const cs = G.contracts.map(c => c.ok + '|' + c.ko + '|' + Math.floor(c.v)).join(); if (cs !== this.cs || !$('contracts').children.length) { this.cs = cs; $('contracts').innerHTML = G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''); }
     for (const p of players) {
-      const f = clamp(p.o2 / maxO2(), 0, 1), low = G.opts.o2 && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `J${p.idx + 1} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
+      const f = clamp(p.o2 / maxO2(), 0, 1), low = G.opts.o2 && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `${pname(p.idx)} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
       if (!p.H) p.H = label('', () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'hint' }); const kn = keyNames(p.input); let h = ''; if (p.stun <= 0 && p.ko <= 0) { if (nozzle.holder === p) h = nozzle.clog ? `${kn[1]} ×${nozzle.clog} : déboucher` : nozzle.on ? '' : `${kn[1]} : allumer`; else if (p.opt && !p.opt[4]) h = `${kn[0]} : ${p.opt[2]}`; else if (cutTarget(p)) h = `${kn[1]} (maintenir) : découper`; else if (!p.held.length && dXZ(p.pos, CONSOLE) < 2.8) h = `${kn[1]} : puissance ${G.vac.power}/${G.vac.max}`; } p.H.set(h);
     }
   },
 };
 $('zones').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) UI.pick(+b.dataset.z); });
 $('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const i = +b.dataset.s; if (joined[i]) UI.leave(joined[i]); else { const s = (matchMedia('(pointer:coarse)').matches ? [{ kind: 'touch', i: 0 }] : []).concat(sources().filter(s => s.kind !== 'touch')).find(s => !joined.some(j => same(j, s))); if (s) UI.join(s); } });
+$('slots').addEventListener('input', e => { const s = joined[+e.target.dataset.n]; if (s) UI.rename(s, e.target.value.trim()); });
+$('slots').addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { e.preventDefault(); e.target.blur(); } });
 $('panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) UI.act(b.dataset.a, b); });
 $('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bPause').onclick = () => UI.pause();
 document.querySelectorAll('button').forEach(b => b.addEventListener('keydown', e => { if (e.code === 'Space') e.preventDefault(); }));

@@ -17,6 +17,8 @@ Double-cliquer sur `index.html` (Chrome, Edge ou Firefox). Aucune installation, 
 - **Action** : lancer, allumer la buse, régler la puissance, découper (maintenir), coup de palmes (mains vides).
 - **Échap / P / Start** : pause et options.
 
+Chaque joueur doit écrire son **pseudo** sur sa place à l'accueil avant de plonger (« Appeler » en tire un au hasard) ; il est retenu pour la fois suivante.
+
 ## Contenu
 - **4 zones** à débloquer, chacune avec sa mécanique : le Lagon (courant), le Cimetière des Bateaux (épaves à découper), le Volcan (geysers, lave), la Fosse Abyssale (obscurité, baudroie, *Nautilette* enchaînée).
 - **22 types d'objets**, dont le nombre augmente avec celui des joueurs (`DENSITY`), et **8 objets géants** à porter à plusieurs.
