@@ -1,0 +1,19 @@
+{
+  "name": "deep-sweep-windows",
+  "productName": "Deep Sweep",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Deep Sweep pour Windows : le jeu web dans sa propre fenêtre",
+  "author": "ErwannL",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node essais.mjs",
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

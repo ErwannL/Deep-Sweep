@@ -2,15 +2,17 @@
 
 Deep Sweep est un projet d'ErwannL. Voici les éléments de tiers et leur licence.
 
-## Jeu web (cette branche)
+## Jeu, dans le navigateur et sous Windows
 
 | Élément | Auteur | Licence |
 |---|---|---|
-| [three.js](https://threejs.org), `prototype/vendor/three.min.js` | three.js authors | MIT, texte dans `prototype/vendor/three-LICENSE` (joint aussi au zip) |
+| [three.js](https://threejs.org), `prototype/vendor/three.min.js` | three.js authors | MIT, texte dans `prototype/vendor/three-LICENSE` (joint aussi au zip et au jeu Windows) |
+| [Electron](https://www.electronjs.org) et Chromium, la fenêtre du jeu Windows | OpenJS Foundation, The Chromium Authors | MIT, BSD et autres : `LICENSE` et `LICENSES.chromium.html`, installés avec le jeu |
+| [NSIS](https://nsis.sourceforge.io), l'installateur Windows | NSIS contributors | zlib/libpng |
 
 Les modèles 3D, la musique et les sons sont créés par le code du jeu. Les images de `site/img` sont des captures du jeu. Aucune police n'est embarquée.
 
-## Jeu Windows (branche `unreal/step0-skeleton`)
+## Ancien jeu Windows (versions 0.1 à 0.5, branche `unreal/step0-skeleton`)
 
 | Élément | Auteur | Licence |
 |---|---|---|

@@ -44,6 +44,14 @@ function setupTouch() {
   for (const [b, k] of [['tGrab', 'grab'], ['tAct', 'act'], ['tHonk', 'honk']]) { const e = $(b); e.addEventListener('pointerdown', ev => { Tap.down(touchIn, k); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* pointeur déjà relâché */ } }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, () => Tap.up(touchIn, k)); }
 }
 
+// Plein écran : celui du navigateur, ou celui de la fenêtre dans le jeu Windows (window.appli, voir windows/preload.cjs).
+const Plein = window.appli ? { ok: true, get: appli.plein, set: appli.mettrePlein } : {
+  ok: !!document.fullscreenEnabled, get: () => !!document.fullscreenElement,
+  // Chrome et Edge : Échap reste la touche de pause. Ailleurs, elle quitte aussi le plein écran.
+  set: v => { (v ? document.documentElement.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape'])) : document.exitFullscreen()).catch(() => { /* refusé par le navigateur */ }); },
+};
+document.addEventListener('fullscreenchange', () => { if (!Plein.get()) UI.pause(); });
+
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const UI = {
@@ -86,8 +94,9 @@ const UI = {
   help() { const b = this.back, m = G.mode, c = coarse(), t = '<tr><th>Tactile</th><td>Manche à&nbsp;l’écran</td><td>Attraper</td><td>Action</td><td>Ohé</td></tr>'; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr>${c ? t : ''}<tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite${c ? '' : ' ou 0&nbsp;(pavé)'}</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr>${c ? '' : t}</table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
   options() {
     const m = G.mode, c = (k, t) => `<label for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${G.opts[k] ? 'checked' : ''}></label>`, r = (k, t) => `<label for="o-${k}">${t}<input type="range" id="o-${k}" min="0" max="1" step=".05" value="${G.opts[k]}"></label>`;
-    this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
+    this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}${Plein.ok ? `<label for="o-plein">Plein écran<input type="checkbox" id="o-plein" ${Plein.get() ? 'checked' : ''}></label>` : ''}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
     for (const k of ['sfx', 'music', 'o2', 'events', 'quality']) $('o-' + k).addEventListener('input', e => { G.opts[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; applyOpts(); });
+    if (Plein.ok) $('o-plein').addEventListener('input', e => Plein.set(e.target.checked));
   },
   end() {
     G.mode = 'end'; this.calm = performance.now() + 700; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
@@ -133,6 +142,6 @@ $('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]
 $('slots').addEventListener('input', e => { const s = joined[+e.target.dataset.n]; if (s) UI.rename(s, e.target.value.trim()); });
 $('slots').addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { e.preventDefault(); e.target.blur(); } });
 $('panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) UI.act(b.dataset.a, b); });
-$('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bPause').onclick = () => UI.pause();
+$('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bPause').onclick = () => UI.pause(); if (window.appli) { $('bQuit').hidden = false; $('bQuit').onclick = appli.quitter; }
 document.querySelectorAll('button').forEach(b => b.addEventListener('keydown', e => { if (e.code === 'Space') e.preventDefault(); }));
 setupTouch();

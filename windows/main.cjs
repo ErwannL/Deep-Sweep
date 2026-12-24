@@ -1,0 +1,76 @@
+// Deep Sweep pour Windows : une fenêtre (Electron) qui affiche les fichiers du jeu web, sans les modifier.
+// La page est servie à une adresse fixe (jeu://deep-sweep/) : Chromium y range la progression du joueur.
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, session } = require('electron');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { creerContenu } = require('./contenu.cjs'), { creerMaj } = require('./maj.cjs');
+
+const PAGE = 'jeu://deep-sweep/', DONNEES = app.getPath('userData'), dans = f => path.join(DONNEES, f);
+// Journal pour comprendre un problème chez un joueur : %APPDATA%\Deep Sweep\journal.txt, jamais envoyé.
+const log = m => { try { const j = dans('journal.txt'); if (fs.statSync(j, { throwIfNoEntry: false })?.size > 2e5) fs.renameSync(j, j + '.1'); fs.appendFileSync(j, `${new Date().toISOString()} ${m}\n`); } catch { /* on joue sans journal */ } };
+process.on('uncaughtException', e => log('erreur : ' + (e.stack || e))); process.on('unhandledRejection', e => log('promesse : ' + (e?.stack || e)));
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'jeu', privileges: { standard: true, secure: true } }]);
+// PC à deux cartes graphiques : Windows donnerait la puce intégrée à un exe qu'il ne connaît pas.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+// Les mêmes règles que sur le site : rien d'autre que les fichiers du jeu, aucun appel à internet.
+const SECU = { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
+
+const reglages = { plein: true, ...(() => { try { return JSON.parse(fs.readFileSync(dans('fenetre.json'), 'utf8')); } catch { return {}; } })() };
+let win = null, contenu, maj, arrets = 0;
+const installe = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'desinstaller.exe'));
+
+function mettrePlein(v) { win.setFullScreen(v); reglages.plein = v; try { fs.writeFileSync(dans('fenetre.json'), JSON.stringify(reglages)); } catch { /* réglage oublié la prochaine fois */ } }
+// Chromium garde jusqu'à une minute la progression en mémoire : on l'écrit souvent sur le disque, pour ne rien perdre si le PC est coupé.
+const enregistrer = () => { try { session.defaultSession.flushStorageData(); } catch { /* fermeture en cours */ } };
+
+async function afficher() {
+  contenu.choisir(); await win.loadURL(PAGE);
+  // window.__ds est posé à la toute fin du démarrage du jeu.
+  if (await win.webContents.executeJavaScript('!!window.__ds')) return contenu.demarre();
+  log(`jeu : ${contenu.id} ne démarre pas`); if (contenu.reculer()) return afficher();
+}
+
+function ouvrir() {
+  const e = screen.getPrimaryDisplay().workAreaSize, width = Math.min(1600, Math.round(e.width * .85)), height = Math.min(900, Math.round(e.height * .85));
+  win = new BrowserWindow({ width, height, minWidth: 800, minHeight: 500, title: 'Deep Sweep', backgroundColor: '#0b6d80', show: false, fullscreen: reglages.plein, icon: path.join(__dirname, 'icone.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs') } });
+  const montrer = () => { if (!win.isDestroyed() && !win.isVisible()) win.show(); }; win.once('ready-to-show', montrer); setTimeout(montrer, 6000);
+  const w = win.webContents;
+  w.setWindowOpenHandler(() => ({ action: 'deny' })); w.on('will-navigate', (e, url) => { if (url !== PAGE) e.preventDefault(); });
+  // La croix et Alt+F4 ferment toujours : la confirmation de la page protège les onglets d'un Ctrl+W, qui n'existe pas ici.
+  w.on('will-prevent-unload', e => e.preventDefault());
+  w.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && !i.isAutoRepeat && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { mettrePlein(!win.isFullScreen()); e.preventDefault(); } });
+  // Mémoire ou pilote graphique : on recharge, la progression est sur le disque.
+  w.on('render-process-gone', (e, d) => {
+    log(`page arrêtée : ${d.reason} ${d.exitCode}`); if (d.reason === 'clean-exit') return; if (++arrets <= 2) return void afficher();
+    dialog.showErrorBox('Deep Sweep', `Le jeu s'est arrêté plusieurs fois. Mettez à jour le pilote de votre carte graphique, puis relancez-le.\n\nDétails : ${dans('journal.txt')}`); app.quit();
+  });
+  win.on('query-session-end', enregistrer);
+}
+
+const local = e => e.senderFrame?.url === PAGE;
+ipcMain.on('plein', e => { e.returnValue = win.isFullScreen(); }); ipcMain.on('mettre-plein', (e, v) => { if (local(e)) mettrePlein(v === true); }); ipcMain.on('quitter', e => { if (local(e)) win.close(); });
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  app.on('window-all-closed', () => { enregistrer(); app.quit(); });
+  app.on('will-quit', () => { try { maj?.installer(); } catch (e) { log('application : ' + e.message); } });
+  app.on('child-process-gone', (e, d) => log(`processus ${d.type} arrêté : ${d.reason} ${d.exitCode}`));
+  app.whenReady().then(async () => {
+    const telecharger = (u, o) => net.fetch(u, o); Menu.setApplicationMenu(null);
+    // Le jeu n'a besoin d'aucune autorisation (caméra, position, notifications…).
+    session.defaultSession.setPermissionRequestHandler((w, p, ok) => ok(false)); session.defaultSession.setPermissionCheckHandler(() => false);
+    contenu = creerContenu({ livre: path.join(__dirname, app.isPackaged ? 'jeu' : '../prototype'), cache: dans('jeu'), telecharger, log, branche: process.env.DEEP_SWEEP_BRANCHE });
+    log(`Deep Sweep ${app.getVersion()}, Electron ${process.versions.electron}, ${os.version()} ${os.release()}, jeu ${contenu.id}`);
+    protocol.handle('jeu', async r => {
+      const f = decodeURIComponent(new URL(r.url).pathname).slice(1) || 'index.html', b = await contenu.fichier(f);
+      return b ? new Response(b, { headers: { ...SECU, 'content-type': TYPES[path.extname(f)] || 'text/plain; charset=utf-8' } }) : new Response(null, { status: 404 });
+    });
+    // Nouveaux fichiers du jeu : on les attend 2,5 s, sinon ils serviront au prochain lancement. Hors ligne, on joue tout de suite.
+    if (app.isPackaged || process.env.DEEP_SWEEP_BRANCHE) await Promise.race([contenu.reprendre().catch(e => log('jeu : pas de mise à jour, ' + e.message)), new Promise(r => setTimeout(r, 2500))]);
+    ouvrir(); setInterval(enregistrer, 5000); await afficher();
+    if (installe) { maj = creerMaj({ version: app.getVersion(), dossier: dans('maj'), telecharger, log }); setTimeout(() => maj.preparer().catch(e => log('application : ' + e.message)), 15000); }
+  });
+}

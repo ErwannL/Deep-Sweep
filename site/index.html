@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Deep Sweep</title>
-<meta name="description" content="Jeu coopératif de nettoyage sous-marin, de 1 à 4 joueurs sur le même écran. Gratuit, sans installation.">
+<meta name="description" content="Jeu coopératif de nettoyage sous-marin, de 1 à 4 joueurs sur le même écran. Gratuit, sous Windows ou dans le navigateur.">
 <meta property="og:title" content="Deep Sweep"><meta property="og:type" content="website"><meta property="og:url" content="https://games.unicorn-geological.ts.net:10000/deep-sweep/">
-<meta property="og:description" content="Jeu coopératif de nettoyage sous-marin, de 1 à 4 joueurs sur le même écran. Gratuit, sans installation.">
+<meta property="og:description" content="Jeu coopératif de nettoyage sous-marin, de 1 à 4 joueurs sur le même écran. Gratuit, sous Windows ou dans le navigateur.">
 <meta property="og:image" content="https://games.unicorn-geological.ts.net:10000/deep-sweep/img/accueil.jpg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%230b6d80'/><path d='M13.5 2v8.5q0 3-4 3' fill='none' stroke='%23ffd02e' stroke-width='1.6'/><circle cx='7' cy='8' r='5.5' fill='%23fff4dd'/><rect x='1' y='4.5' width='12' height='6' rx='2.5' fill='%23ff6235'/><rect x='2.5' y='6' width='9' height='3' rx='1.4' fill='%23062a36'/><path d='M4 7h2' stroke='%23fff'/></svg>">
 <style>
@@ -19,7 +19,8 @@ header p{font-weight:700;margin:0 0 18px;max-width:34em;font-size:clamp(17px,1.8
 .cta{display:flex;flex-wrap:wrap;gap:14px}
 .cta a{font:800 19px/1.2 var(--display);text-decoration:none;padding:18px 28px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 #0005}
 .cta a:first-child{background:var(--buoy);color:#2b0d02}.cta a:hover{filter:brightness(1.08)}a:focus-visible{outline:4px solid #ffd02e;outline-offset:3px}
-/* Sur téléphone, le zip ne sert à rien : on propose d'abord de jouer */
+.meta a{color:inherit}
+/* Sur téléphone, l'installateur ne sert à rien : on propose d'abord de jouer */
 @media(pointer:coarse){.cta a:last-child{order:-1;background:var(--buoy);color:#2b0d02}.cta a:first-child{background:var(--paper);color:var(--ink)}}
 .meta{font-size:15px!important;margin:16px 0 0!important}
 section{padding:clamp(28px,5vw,64px);max-width:1320px;margin:auto}h2{font:900 clamp(30px,4.4vw,50px)/1.05 var(--display);letter-spacing:-.03em;margin:0 0 22px;color:var(--paper)}
@@ -34,8 +35,8 @@ footer{padding:26px clamp(20px,5vw,64px);font-size:14px}footer code{overflow-wra
   <h1>Deep Sweep</h1>
   <div>
     <p>Le fond de l'océan est un énorme tas. Videz-le ensemble, de 1 à 4 plongeurs sur le même écran.</p>
-    <div class="cta"><a href="telechargement/@FICHIER@" download>Télécharger le jeu</a><a href="jouer/">Jouer dans le navigateur</a></div>
-    <p class="meta">Version @VERSION@ · @TAILLE@ · Windows, Mac et Linux · gratuit, sans installation</p>
+    <div class="cta"><a href="https://github.com/ErwannL/Deep-Sweep/releases/latest/download/Deep-Sweep.exe">Télécharger pour Windows</a><a href="jouer/">Jouer dans le navigateur</a></div>
+    <p class="meta">Version @VERSION@ · gratuit, sans inscription · le même jeu partout · Mac et Linux : <a href="telechargement/@FICHIER@" download>zip de @TAILLE@</a></p>
   </div>
 </header>
 <section>
@@ -49,9 +50,9 @@ footer{padding:26px clamp(20px,5vw,64px);font-size:14px}footer code{overflow-wra
   </div>
 </section>
 <div class="light"><section class="cols">
-  <div><h2>Lancer le jeu</h2><ol><li>Téléchargez le fichier zip et ouvrez-le.</li><li>Sortez <b>Deep Sweep.html</b> du zip, par exemple sur le bureau.</li><li>Double-cliquez dessus : le jeu s'ouvre dans votre navigateur, même sans Internet.</li></ol></div>
+  <div><h2>Lancer le jeu</h2><ol><li>Sous Windows, ouvrez <b>Deep-Sweep.exe</b> : le jeu s'installe et démarre en plein écran (F11 pour en sortir).</li><li>Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur <b>Informations complémentaires</b>, puis <b>Exécuter quand même</b> : le jeu n'est pas signé.</li><li>Sur Mac et Linux, sortez <b>Deep Sweep.html</b> du zip et double-cliquez dessus : le jeu s'ouvre dans votre navigateur, même sans Internet.</li></ol><p>Le jeu Windows garde sa propre progression, à part de celle du navigateur. Il se met à jour tout seul.</p></div>
   <div><h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th></tr><tr><th>Clavier 1</th><td>ZQSD</td><td>F</td><td>G</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td></tr></table></div>
 </section></div>
-<footer>Empreinte SHA-256 du téléchargement : <code>@SHA@</code></footer>
+<footer>Empreinte SHA-256 du zip : <code>@SHA@</code></footer>
 </body>
 </html>
