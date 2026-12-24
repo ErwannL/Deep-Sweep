@@ -45,7 +45,6 @@ private:
 	TSharedRef<SWidget> BuildOptions();
 	TSharedRef<SWidget> BuildUpdateModal();
 	TSharedRef<SWidget> BuildLore();
-	FSlateBrush LogoBrush;
 	bool CanPlay() const;
 };
 

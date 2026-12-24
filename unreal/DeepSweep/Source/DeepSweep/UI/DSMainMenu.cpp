@@ -23,7 +23,6 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Notifications/SProgressBar.h"
-#include "Engine/Texture2D.h"
 #include "GeneralProjectSettings.h"
 
 #define LOCTEXT_NAMESPACE "DeepSweep"
@@ -44,12 +43,6 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 {
 	Sessions = InArgs._Sessions;
 	Settings = InArgs._Settings;
-	if (UTexture2D* Logo = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/T_Logo.T_Logo")))
-	{
-		LogoBrush.SetResourceObject(Logo);
-		LogoBrush.ImageSize = FVector2D(150.f, 150.f);
-		LogoBrush.DrawAs = ESlateBrushDrawType::Image;
-	}
 
 	ChildSlot
 	[
@@ -63,7 +56,7 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 			+ SVerticalBox::Slot().AutoHeight()
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[ SNew(SBox).WidthOverride(120.f).HeightOverride(120.f)[ SNew(SImage).Image(&LogoBrush) ] ]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 18, 0)[ SNew(SBox).WidthOverride(120.f).HeightOverride(120.f)[ SNew(SImage).Image(DSUI::Logo()) ] ]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ DSUI::Title(LOCTEXT("Title", "DEEP SWEEP"), 78) ]
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(4, 0, 0, 26)
@@ -114,7 +107,7 @@ TSharedRef<SWidget> SDSMainMenu::BuildUpdateModal()
 				+ SVerticalBox::Slot().AutoHeight()
 				[
 					SNew(SHorizontalBox)
-					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 22, 0)[ SNew(SBox).WidthOverride(110.f).HeightOverride(110.f)[ SNew(SImage).Image(&LogoBrush) ] ]
+					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0, 0, 22, 0)[ SNew(SBox).WidthOverride(110.f).HeightOverride(110.f)[ SNew(SImage).Image(DSUI::Logo()) ] ]
 					+ SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
 					[
 						SNew(SVerticalBox)

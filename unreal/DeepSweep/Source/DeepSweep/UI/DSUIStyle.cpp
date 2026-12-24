@@ -3,6 +3,7 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Sound/SoundBase.h"
+#include "Engine/Texture2D.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
@@ -34,6 +35,22 @@ namespace DSUI
 		TSharedPtr<FSlateBrush> B = MakeShared<FSlateRoundedBoxBrush>(Color, Radius);
 		GBrushes.Add(B);
 		return B.Get();
+	}
+
+	const FSlateBrush* Logo()
+	{
+		static FSlateBrush Brush;
+		if (!Brush.GetResourceObject())
+			if (UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/T_Logo.T_Logo")))
+			{
+				// Slate ne protege pas la texture du ramasse-miettes : sans AddToRoot, elle est liberee
+				// pendant que le menu l'affiche encore, et le jeu plante au dessin suivant.
+				Tex->AddToRoot();
+				Brush.SetResourceObject(Tex);
+				Brush.ImageSize = FVector2D(150.f, 150.f);
+				Brush.DrawAs = ESlateBrushDrawType::Image;
+			}
+		return &Brush;
 	}
 
 	const FButtonStyle* ButtonStyle(const FLinearColor& Base)

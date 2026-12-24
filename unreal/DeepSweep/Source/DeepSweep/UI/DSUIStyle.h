@@ -16,6 +16,8 @@ namespace DSUI
 	TSharedRef<SWidget> Card(TSharedRef<SWidget> Content, const FMargin& Padding = FMargin(36.f, 28.f));
 	TSharedRef<SWidget> Title(const FText& Text, int32 Size);
 	TSharedRef<SWidget> ControlsTable();
+	/** Logo du jeu, partage par tous les menus ; la texture reste chargee toute la partie. */
+	const FSlateBrush* Logo();
 
 	extern const FLinearColor Teal, Green, Blue, Orange, Purple, Grey, Red, Ink;
 }
