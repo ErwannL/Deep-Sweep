@@ -1,0 +1,14 @@
+﻿DEEP SWEEP v0.5.1 - 1 à 4 plongeurs
+
+NOUVEAU : quand l'hôte quitte, les autres joueurs reviennent au menu sans plantage. Le sable du fond et les bruitages sont de retour. Les panneaux des stations ne se chevauchent plus.
+
+INSTALLER : lancer DeepSweep-v0.5.1.exe, ou dézipper et lancer DeepSweep.exe.
+  SmartScreen : « Informations complémentaires » puis « Exécuter quand même » (le jeu n'est pas signé).
+MISES À JOUR : le jeu vérifie GitHub au lancement. Il contrôle le fichier téléchargé avant de l'installer.
+PARE-FEU : Windows demande l'accès au réseau. Pour jouer seul, tu peux refuser. Pour héberger une partie, autorise les réseaux privés.
+À PLUSIEURS : l'hôte clique sur « Héberger une partie ». Sur le même réseau, les autres cherchent la partie ; avec Hamachi, ils saisissent son IP (25.x.x.x) puis « Rejoindre par IP ». Tout le monde doit avoir la même version.
+COMMANDES : ZQSD ou WASD nager, souris regarder, Espace / Ctrl monter / descendre, F attraper ou utiliser, G lancer ou agir, Échap menu.
+
+CRÉDITS (CC0) : Poly Haven (modèles, textures), Quaternius (plongeur, animations, poissons), Kenney (sons).
+Deep Sweep uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 - 2026, Epic Games, Inc. All rights reserved.
