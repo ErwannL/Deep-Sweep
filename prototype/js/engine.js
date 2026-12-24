@@ -6,7 +6,11 @@ const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, TAU = Math.PI 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const dXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => {
+  try { return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) {
+    const p = document.getElementById('panel'); p.hidden = false; p.innerHTML = '<div class="card"><h2>Pas de 3D ici</h2><p>Ce navigateur n’arrive pas à ouvrir WebGL, dont Deep Sweep a besoin.</p><p>Activez l’accélération matérielle dans ses réglages, ou essayez un autre navigateur à jour, puis rechargez la page.</p></div>'; throw e;
+  }
+})();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();

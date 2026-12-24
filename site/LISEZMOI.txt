@@ -1,10 +1,10 @@
 DEEP SWEEP
 
 Double-cliquez sur "Deep Sweep.html" : le jeu s'ouvre dans votre navigateur
-(Chrome, Edge ou Firefox récent). Pas d'installation, pas besoin d'Internet.
+(Chrome, Edge, Firefox ou Safari récent). Pas d'installation, pas besoin d'Internet.
 
 Clavier 1 : ZQSD pour nager, F attraper, G action, H appeler
-Clavier 2 : flèches, Entrée attraper, Maj droite action
+Clavier 2 : flèches, Entrée attraper, Maj droite ou 0 du pavé action
 Manette   : stick, A attraper, X ou B action
 Pause     : Échap
 
