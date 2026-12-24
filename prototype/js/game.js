@@ -23,7 +23,7 @@ function applyUpgrades() { const v = G.vac; v.max = 3 + G.lvl('turbo'); v.cap = 
 
 // ---------- Mise en place d'une zone ----------
 function makeItem(k, x, z, y) { const t = TYPES[k], it = { k, t, r: t.r, pos: V(x, y === undefined ? t.r + rnd(3) : y, z), vel: V(), state: 'free', spin: rnd(6), sc: rnd(.9, 1.15) }; items.push(it); return it; }
-function bonusItem(k, x, z, y) { const old = items.find(i => i.k === k && i.state === 'gone'); if (old) { old.state = 'free'; old.pos.set(x, y, z); old.vel.set(0, 0, 0); old.life = old.val = undefined; old.thrown = null; old.forced = old.jamOk = false; return old; } return items.filter(i => i.k === k).length < TYPES[k].bonus ? makeItem(k, x, z, y) : null; }
+function bonusItem(k, x, z, y) { const old = items.find(i => i.k === k && i.state === 'gone'); if (old) { old.state = 'free'; old.pos.set(x, y, z); old.vel.set(0, 0, 0); old.life = old.val = undefined; old.thrown = null; old.by = old.part = null; old.forced = old.jamOk = false; return old; } return items.filter(i => i.k === k).length < TYPES[k].bonus ? makeItem(k, x, z, y) : null; }
 function loadZone(i) {
   const z = ZONES[i]; G.zi = i;
   items = []; giants.forEach(g => { freeTree(g.m); g.L.kill(); }); giants = []; popups.splice(0).forEach(p => p.L.kill()); if (decor) decor.cuts.forEach(c => c.L && c.L.kill());
@@ -69,10 +69,17 @@ function hurt(p, t, why) { if (p.stun > 0 || p.ko > 0) return false; release(p, 
 
 // ---------- Ventes ----------
 function popup(txt, at, cls) { const p = { p: at.clone(), life: 1.3 }; p.L = label(txt, () => p.p, { cls: 'pop ' + (cls || '') }); popups.push(p); }
+// Ventes rapprochées au même endroit : une seule étiquette qui grossit, sinon elles s'empilent et ne se lisent plus.
+let lastPop = null;
+function gainPop(v, at, hot) {
+  const q = lastPop; if (q && popups.includes(q) && G.time >= q.t0 && G.time - q.t0 < 1.1 && dXZ(q.p, at) < 5) { q.sum += v; q.hot = q.hot || hot; q.p.y = at.y; q.life = 1.3; q.L.set(`+${q.sum} ₡`); q.L.d.classList.toggle('hot', q.hot); return; }
+  popup(`+${v} ₡`, at, hot ? 'hot' : ''); lastPop = Object.assign(popups[popups.length - 1], { t0: G.time, sum: v, hot });
+}
+/** who : le vendeur. Un cube compacté (it.part) est partagé entre ceux qui l'ont rempli. */
 function sell(it, at, who, mult = 1) {
   let v = (it.val === undefined ? it.t.val : it.val) * mult; const ev = Events.boost === it.t.cat; if (ev) v *= 3; v = Math.round(v);
-  G.combo++; G.comboT = 1.6; G.stats.bestCombo = Math.max(G.stats.bestCombo, G.combo); G.stats.sold++; G.credits += v; if (who) who.st.sold += v; if (it.k === 'cube') G.stats.cubes++;
-  Sound.tone(440 * Math.pow(2, Math.min(G.combo, 28) / 14), .09, 'triangle', .09); popup('+' + v + ' ₡', at, ev || mult > 1 ? 'hot' : ''); burst(at, 4, 0xffd94a, 4, .11); clearItem(it);
+  G.combo++; G.comboT = 1.6; G.stats.bestCombo = Math.max(G.stats.bestCombo, G.combo); G.stats.sold++; G.credits += v; if (it.part) it.part.forEach((x, p) => { p.st.sold += v * x; }); else if (who) who.st.sold += v; if (it.k === 'cube') G.stats.cubes++;
+  Sound.tone(440 * Math.pow(2, Math.min(G.combo, 28) / 14), .09, 'triangle', .09); gainPop(v, at, ev || mult > 1); burst(at, 4, 0xffd94a, 4, .11); clearItem(it);
 }
 function clearItem(it) { if (it.state === 'gone') return; it.state = 'gone'; if (!it.t.bonus) { G.cleared++; if (!G.stats.half && G.clean >= .5) G.stats.half = 1; } }
 function sellHeld(p) {
@@ -209,7 +216,7 @@ function updateVacuum(dt) {
         if (it.t.clog && !it.forced) { it.forced = true; n.clog = 3; it.vel.set(0, 0, 0); UI.toast(it.t.nom + ' coincé : tapez « action » trois fois'); Sound.tone(110, .35, 'square', .1); break; }
         if (it.t.fragile && v.power >= 4) { clearItem(it); G.stats.broken++; h.st.broken++; burst(it.pos, 18, 0xffd94a, 8); Sound.tone(1200, .25, 'sawtooth', .07, -1000); UI.toast(`${it.t.nom} en miettes : trop puissant`); continue; }
         if (it.t.boom && v.power >= 4) { it.boomT = (it.boomT || 0) + 1; if (it.boomT === 1) { blast(it.pos, 9, 16); UI.toast('Baril instable : baissez la puissance'); break; } }
-        it.state = 'tank'; v.tank.push(it); G.stats.vac++; n.bulge = 1; if (G.time - (v.last || 0) > .05) { v.last = G.time; Sound.tone(180 + rnd(90), .07, 'sine', .08, 420); }
+        it.state = 'tank'; it.by = h; v.tank.push(it); G.stats.vac++; n.bulge = 1; if (G.time - (v.last || 0) > .05) { v.last = G.time; Sound.tone(180 + rnd(90), .07, 'sine', .08, 420); }
         if (v.tank.length >= v.cap) { v.fullT = 0; UI.toast('Cuve pleine : tirez le levier'); Sound.tone(700, .2, 'square', .06); break; }
       }
     }
@@ -226,12 +233,12 @@ function updateBelt(dt) {
     if (it.state !== 'belt') continue; const was = it.bx; it.bx += v * dt;
     if (it.t.clog && !BELT.jam && !it.jamOk && was < -1 && it.bx >= -1) { it.jamOk = Math.random() < .35; if (!it.jamOk) { BELT.jam = it; UI.toast(`${it.t.nom} coincé : le tapis est bloqué`); Sound.tone(130, .4, 'square', .09); } }
     it.pos.set(Math.max(BELT.x0 - .4, it.bx), it.bx < BELT.x0 ? 1 : .55 + it.r * .8, BELT.z + Math.sin(it.spin * 7) * .4); it.vis = it.bx > BELT.x0 - .6;
-    if (lv && it.k !== 'cube' && !it.t.fragile && it.t.cat !== 'precieux' && was < CX && it.bx >= CX) { (c.cat[it.t.cat] = c.cat[it.t.cat] || []).push(it.t.val); c.idle = 0; clearItem(it); if (c.cat[it.t.cat].length >= 6) emitCube(it.t.cat, lv > 1 ? 2 : 1.5); continue; }
-    if (it.bx >= BELT.x1) sell(it, COMPTOIR.clone().setY(3.6).add(V(rnd(-1, 1), 0, 0)), null);
+    if (lv && it.k !== 'cube' && !it.t.fragile && it.t.cat !== 'precieux' && was < CX && it.bx >= CX) { (c.cat[it.t.cat] = c.cat[it.t.cat] || []).push([it.t.val, it.by]); c.idle = 0; clearItem(it); if (c.cat[it.t.cat].length >= 6) emitCube(it.t.cat, lv > 1 ? 2 : 1.5); continue; }
+    if (it.bx >= BELT.x1) sell(it, COMPTOIR.clone().setY(3.6).add(V(rnd(-1, 1), 0, 0)), it.by);
   }
   if (c.idle > 4) for (const k in c.cat) if (c.cat[k].length) emitCube(k, 1);
 }
-function emitCube(cat, mult) { const a = G.comp.cat[cat], it = bonusItem('cube', CX, BELT.z, 1); G.comp.cat[cat] = []; const val = Math.round(a.reduce((s, v) => s + v, 0) * mult); if (!it) { G.credits += val; return; } it.state = 'belt'; it.bx = CX + .1; it.jamOk = true; it.val = val; G.comp.press = 1; Sound.tone(90, .14, 'square', .14, -30); G.shake = Math.max(G.shake, .08); }
+function emitCube(cat, mult) { const a = G.comp.cat[cat], it = bonusItem('cube', CX, BELT.z, 1); G.comp.cat[cat] = []; const tot = a.reduce((s, [v]) => s + v, 0), val = Math.round(tot * mult), part = new Map(); for (const [v, p] of a) if (p) part.set(p, (part.get(p) || 0) + v / tot); if (!it) { G.credits += val; return; } it.state = 'belt'; it.bx = CX + .1; it.jamOk = true; it.val = val; it.part = part; G.comp.press = 1; Sound.tone(90, .14, 'square', .14, -30); G.shake = Math.max(G.shake, .08); }
 
 const grid = new Map(), key = (x, z) => (Math.floor(x / 2) + 64) * 256 + Math.floor(z / 2) + 64;
 function physics(dt) {
@@ -250,7 +257,7 @@ function physics(dt) {
     collide(p, it.r * .8);
     if (G.mode === 'play') {
       if (Math.abs(p.x - COMPTOIR.x) < 3.2 && Math.abs(p.z - COMPTOIR.z) < 2.6 && p.y < 5) { if (it.thrown) G.stats.dunk++; sell(it, tv.copy(COMPTOIR).setY(3.8).clone(), it.thrown); continue; }
-      if (inBelt(p) && p.y < 1.8 + it.r) { it.state = 'belt'; it.bx = p.x; it.jamOk = false; continue; }
+      if (inBelt(p) && p.y < 1.8 + it.r) { it.state = 'belt'; it.bx = p.x; it.by = it.thrown; it.jamOk = false; continue; }
     }
     const k = key(p.x, p.z), a = grid.get(k); if (a) a.push(it); else grid.set(k, [it]);
   }
@@ -280,7 +287,7 @@ function update(dt) {
   if (G.cleared >= G.total) finish();
 }
 function finish() {
-  for (const k in G.comp.cat) G.credits += G.comp.cat[k].reduce((a, b) => a + b, 0); for (const it of items) if (it.k === 'cube' && it.state !== 'gone') { G.credits += it.val || 0; it.state = 'gone'; } G.comp.cat = {};
+  for (const k in G.comp.cat) G.credits += G.comp.cat[k].reduce((a, [v]) => a + v, 0); for (const it of items) if (it.k === 'cube' && it.state !== 'gone') { G.credits += it.val || 0; it.state = 'gone'; } G.comp.cat = {};
   G.credits = Math.round(G.credits); players.forEach(p => release(p, true)); Events.stop(); G.mode = 'outro'; G.outT = 0;
   const tgt = zone.time * (G.N === 1 ? 1.25 : 1), stars = 1 + (G.time <= tgt) + (G.contracts.every(c => c.ok)), s = Save.d; G.result = { stars, tgt, record: !s.best[zone.id] || G.time < s.best[zone.id] };
   s.stars[zone.id] = Math.max(s.stars[zone.id] || 0, stars); if (G.result.record) s.best[zone.id] = Math.round(G.time); Save.write(); Sound.fanfare(); Sound.vacuum(0); UI.radio(['Propre. Je n’ai rien à redire, et ça m’agace.']);

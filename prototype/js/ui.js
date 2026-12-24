@@ -47,7 +47,7 @@ function setupTouch() {
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const UI = {
-  q: [], rT: 0, tT: 0, memo: 50, sel: 0, prev: {}, cache: {},
+  q: [], calm: 0, rT: 0, tT: 0, memo: 50, sel: 0, prev: {}, cache: {},
   set(id, v) { if (this.cache[id] !== v) { this.cache[id] = v; $(id).textContent = v; } },
   toast(t) { const e = $('toast'); e.textContent = t; e.style.opacity = 1; this.tT = 2.6; },
   radio(list, now) { if (now) this.q = []; this.q.push(...list); if (now) this.rT = 0; },
@@ -90,7 +90,7 @@ const UI = {
     for (const k of ['sfx', 'music', 'o2', 'events', 'quality']) $('o-' + k).addEventListener('input', e => { G.opts[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; applyOpts(); });
   },
   end() {
-    G.mode = 'end'; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
+    G.mode = 'end'; this.calm = performance.now() + 700; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
     const honours = G.N > 1 ? `<p>Employé du mois : ${esc(pname(best(p => p.st.sold).idx))}.${G.stats.sucked ? ` Recycleur en chef : ${esc(pname(best(p => p.st.sucked).idx))}.` : ''}${players.some(p => p.st.ko) ? ` Tête en l'air : ${esc(pname(best(p => p.st.ko).idx))}.` : ''}</p>` : '';
     this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>${esc(pname(p.idx))}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`, null);
   },
@@ -104,11 +104,12 @@ const UI = {
   },
   /** Navigation dans les menus, au clavier comme à la manette. */
   nav() {
-    const pan = !$('panel').hidden; if (G.mode === 'play' && !pan) { for (const g of padsList()) { const k = 'st' + g.index, s = !!(g.buttons[9] && g.buttons[9].pressed); if (s && !this.prev[k]) this.pause(); this.prev[k] = s; } return; }
-    if (G.mode === 'outro') return;
+    const pan = !$('panel').hidden; if (G.mode === 'play' && !pan) { for (const g of padsList()) { const k = 'st' + g.index, s = !!(g.buttons[9] && g.buttons[9].pressed); if (s && !this.prev[k]) this.pause(); this.prev[k] = s; } }
+    // Hors menu, ou juste après l'arrivée du bilan : on note les touches tenues sans agir, pour qu'elles ne valident rien ensuite.
+    const sourd = (G.mode === 'play' && $('panel').hidden) || G.mode === 'outro' || performance.now() < this.calm;
     for (const s of sources()) {
       if (s.kind === 'touch') continue; const k = s.kind + s.i, i = readInput(s), p = this.prev[k] || (this.prev[k] = {}), dx = Math.abs(i.x) > .5 ? Math.sign(i.x) : Math.abs(i.z) > .5 && pan ? Math.sign(i.z) : 0, st = s.kind === 'gp' && i.start, stP = this.prev['st' + s.i];
-      if (pan) { if (dx && dx !== p.dx) this.focus(dx); if (i.grab && !p.grab) { const b = $('panel').querySelector('.foc'); if (b) { p.grab = true; b.click(); if (s.kind === 'gp') this.prev['st' + s.i] = st; return; } } if (st && !stP && this.back !== null) this.close(); }
+      if (sourd) { /* rien */ } else if (pan) { if (dx && dx !== p.dx) this.focus(dx); if (i.grab && !p.grab) { const b = $('panel').querySelector('.foc'); if (b) { p.grab = true; b.click(); if (s.kind === 'gp') this.prev['st' + s.i] = st; return; } } if (st && !stP && this.back !== null) this.close(); }
       else if (G.mode === 'lobby') { const inn = joined.some(j => same(j, s)); if (dx && dx !== p.dx && (inn || !joined.length)) this.pick(this.sel + dx); if (i.grab && !p.grab) this.join(s); if (i.act && !p.act && inn) this.leave(s); if (i.honk && !p.honk && inn) this.randomName(joined.find(j => same(j, s))); if (st && !stP) { this.join(s); this.prev['st' + s.i] = true; this.dive(); return; } }
       p.dx = dx; p.grab = i.grab; p.act = i.act; p.honk = i.honk; if (s.kind === 'gp') this.prev['st' + s.i] = st;
     }
