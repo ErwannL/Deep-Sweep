@@ -28,7 +28,7 @@
 #define LOCTEXT_NAMESPACE "DeepSweep"
 
 static TAutoConsoleVariable<FString> CVarMenuAuto(TEXT("ds.MenuAuto"), TEXT(""),
-	TEXT("Test : action automatique du menu apres 3 s (solo, host, join:IP, options)."));
+	TEXT("Test : action automatique du menu apres 3 s (solo, host, join:IP, options, update)."));
 
 enum EMenuPage { PageHome = 0, PageJoin = 1, PageOptions = 2, PageLore = 3 };
 
@@ -319,6 +319,10 @@ void SDSMainMenu::AutoAction(const FString& Action)
 	else if (Action == TEXT("lore")) ShowPage(PageLore);
 	else if (Action == TEXT("joinpage")) ShowPage(PageJoin);
 	else if (Action.StartsWith(TEXT("join:"))) Sessions->JoinIP(Action.Mid(5));
+	else if (Action == TEXT("update"))
+	{
+		if (UDSUpdateSubsystem* U = Sessions->GetGameInstance()->GetSubsystem<UDSUpdateSubsystem>()) U->StartInstall();
+	}
 }
 
 // ------------------------------------------------------------------

@@ -190,6 +190,7 @@ void UDSUpdateSubsystem::StartInstall()
 		S->State = EDSUpdateState::Installing;
 		S->OnChanged.Broadcast();
 		UE_LOG(LogDeepSweep, Log, TEXT("Mise a jour : installateur telecharge et verifie (%lld octets), lancement silencieux"), Size);
+		if (FParse::Param(FCommandLine::Get(), TEXT("NoInstall"))) return; // test : tout verifier sans rien installer
 		// Installation silencieuse : l'installateur ferme/attend le jeu, remplace les fichiers puis relance Deep Sweep
 		FProcHandle H = FPlatformProcess::CreateProc(*File, TEXT("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /SP-"), true, false, false, nullptr, 0, nullptr, nullptr);
 		if (!H.IsValid())
