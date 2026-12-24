@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const require = createRequire(import.meta.url), { creerContenu, lire, duJeu, empreinte } = require('./contenu.cjs'), { creerMaj, lireVersion, plusRecent } = require('./maj.cjs');
+const require = createRequire(import.meta.url), { creerContenu, lire, duJeu, empreinte } = require('./contenu.cjs'), { creerMaj, lireVersion, plusRecent } = require('./maj.cjs'), { lireAdresse, adresses } = require('./salon.cjs');
 const T = mkdtempSync(join(tmpdir(), 'deep-sweep-')), JEU = join(import.meta.dirname, '../prototype'), dire = t => console.log('ok  ' + t);
 process.on('exit', () => rmSync(T, { recursive: true, force: true }));
 
@@ -61,6 +61,13 @@ process.on('exit', () => rmSync(T, { recursive: true, force: true }));
   assert(!await neuf('9.0.0').preparer()); assert(!existsSync(dossier)); dire('application à jour : le téléchargement est effacé');
 }
 
+// ---------- Adresses d'une partie sur plusieurs PC (la partie elle-même : prototype/tests/reseau.js) ----------
+{
+  for (const [t, a] of [['192.168.1.12:8800', '192.168.1.12:8800'], [' http://192.168.1.12:8801/?salon ', '192.168.1.12:8801'], ['192.168.1.12', '192.168.1.12:8800'], ['pc-de-max', 'pc-de-max:8800']]) { const r = lireAdresse(t); assert.equal(`${r.hote}:${r.port}`, a); }
+  for (const t of ['', 'http://', '192.168.1.12:0', '192.168.1.12:99999', 'a b', 'x@y:80', 'https://exemple.com', 'ws://x', '[::1]:80', '../x', null, {}]) assert.equal(lireAdresse(t), null, String(t));
+  const c = (address, o = {}) => [{ family: 'IPv4', internal: false, address, ...o }]; assert.deepEqual(adresses({ 'vEthernet (WSL)': c('192.168.80.1'), Tailscale: c('100.70.1.2'), lo: c('127.0.0.1', { internal: true }), 'Wi-Fi': c('192.168.1.12'), Ethernet: c('169.254.3.4') }), ['192.168.1.12', '192.168.80.1', '100.70.1.2']); dire('adresse d\'une partie : celle de la box en premier');
+}
+
 // ---------- Fenêtre ----------
 const cdp = async (port, page) => { // un seul onglet : on parle directement à la page
   for (let i = 0; i < 100; i++) { try { const l = await (await fetch(`http://127.0.0.1:${port}/json`)).json(), t = l.find(t => t.type === 'page' && t.url.startsWith('jeu://')); if (t) { const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok, non) => { ws.onopen = ok; ws.onerror = non; }); let n = 0; const att = new Map(); ws.onmessage = e => { const m = JSON.parse(e.data); att.get(m.id)?.(m); };
@@ -70,7 +77,7 @@ const cdp = async (port, page) => { // un seul onglet : on parle directement à 
 };
 {
   const PROFIL = join(T, 'profil'), attendre = ms => new Promise(r => setTimeout(r, ms)); mkdirSync(PROFIL);
-  const ouvrir = async port => { const p = spawn(require('electron'), ['.', `--user-data-dir=${PROFIL}`, `--remote-debugging-port=${port}`, ...(process.platform === 'linux' ? ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])], { cwd: import.meta.dirname, stdio: 'ignore' }), fin = new Promise(r => p.on('exit', r)), w = await cdp(port); for (let i = 0; i < 100 && !await w.dans('!!window.__ds'); i++) await attendre(200); return { ...w, p, fin }; };
+  const ouvrir = async (port, profil = PROFIL) => { const p = spawn(require('electron'), ['.', `--user-data-dir=${profil}`, `--remote-debugging-port=${port}`, ...(process.platform === 'linux' ? ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])], { cwd: import.meta.dirname, stdio: 'ignore' }), fin = new Promise(r => p.on('exit', r)), w = await cdp(port); for (let i = 0; i < 100 && !await w.dans('!!window.__ds'); i++) await attendre(200); return { ...w, p, fin }; };
   let w = await ouvrir(9451);
   assert.equal(await w.dans('__ds.G.mode'), 'lobby'); assert.equal(await w.dans('document.title'), 'Deep Sweep'); assert.equal(await w.dans('typeof require + typeof process'), 'undefinedundefined'); dire('le jeu démarre, sans accès à l\'ordinateur');
   assert.equal(await w.dans('fetch("https://example.com").then(() => "ouvert", () => "fermé")'), 'fermé'); assert.equal(await w.dans('fetch("jeu://deep-sweep/choix.json").then(r => r.status, () => 404)'), 404);
@@ -80,6 +87,16 @@ const cdp = async (port, page) => { // un seul onglet : on parle directement à 
   w = await ouvrir(9452); assert.equal(await w.dans('__ds.G.credits'), 321); assert.equal(await w.dans('Save.d.names.kb0'), 'Essai'); assert.equal(await w.dans('appli.plein()'), false); dire('progression et réglage de la fenêtre retrouvés');
   await w.dans('G.credits = 654; Save.write(); 1'); await attendre(6500); w.p.kill('SIGKILL'); await w.fin; w = await ouvrir(9453); assert.equal(await w.dans('__ds.G.credits'), 654); dire('application coupée net : la progression est sur le disque');
   const deux = spawn(require('electron'), ['.', `--user-data-dir=${PROFIL}`, '--no-sandbox'], { cwd: import.meta.dirname, stdio: 'ignore' }); assert.equal(await Promise.race([new Promise(r => deux.on('exit', r)), attendre(8000).then(() => 'ouvert')]), 0); dire('deuxième lancement : il ramène la fenêtre déjà ouverte');
+  // Deux applications, comme sur deux PC : l'une héberge, l'autre rejoint à l'adresse affichée.
+  {
+    const jusqua = async (w, t) => { for (let i = 0; i < 150; i++) { if (await w.dans(t)) return; await attendre(200); } assert.fail(t + ' : ' + await w.dans('$("tip").textContent + " " + JSON.stringify(joined) + G.mode')); }, AMI = join(T, 'ami'); mkdirSync(AMI); const a = await ouvrir(9454, AMI); for (const x of [w, a]) await x.dans('G.opts.quality = false; G.opts.manual = true; applyOpts(); 1');
+    await a.dans('Net.join("127.0.0.1:8809"); 1'); await jusqua(a, '/Personne ne répond/.test($("tip").textContent)'); assert.equal(await a.dans('Net.role'), ''); dire('adresse où personne n\'héberge : message clair');
+    await w.dans('UI.join({ kind: "kb", i: 0 }); UI.rename(joined[0], "Zoé"); Net.panel(); document.querySelector("[data-a=net-host]").click(); 1'); await jusqua(w, 'Net.role === "host"'); const ou = await w.dans('$("salle").innerText.match(/http:\\/\\/([\\d.:]+)/)[1]');
+    await a.dans(`Net.panel(); $("net-ad").value = "${ou}"; document.querySelector("[data-a=net-join]").click(); 1`); await jusqua(a, 'Net.role === "guest" && joined.length === 2'); await a.dans('UI.rename(joined[1], "Max"); 1'); await jusqua(w, 'joined[1].name === "Max"'); dire(`rejoindre depuis une autre application, à l'adresse affichée (${ou})`);
+    await w.dans('UI.dive(0); 1'); await jusqua(a, 'G.mode === "play" && players.length === 2'); const z = await w.dans('players[1].pos.z'); await a.dans('keys.KeyW = true; 1'); await jusqua(w, `players[1].pos.z < ${z} - 3`); await a.dans('keys.KeyW = false; 1'); assert.equal(await a.dans('Net.locals.length === 1 && Net.locals[0].idx'), 1); dire('l\'ami nage, l\'hôte le voit');
+    assert.equal(await a.dans('fetch("http://' + ou + '/").then(() => "ouvert", () => "fermé")'), 'fermé'); dire('la page n\'a toujours pas accès au réseau');
+    await w.dans('UI.pause(); UI.act("quit"); 1'); await jusqua(a, 'G.mode === "lobby"'); a.p.kill('SIGKILL'); await a.fin; await jusqua(w, 'joined.length === 1'); dire('application de l\'ami coupée net : sa place se libère'); assert.equal(await w.dans('Save.d.credits'), 654);
+  }
   w.dans('appli.quitter()').catch(() => {}); await w.fin; const j = readFileSync(join(PROFIL, 'journal.txt'), 'utf8'); assert(!/erreur|promesse|arrêtée/.test(j), j);
 }
 console.log('Tous les essais passent.');

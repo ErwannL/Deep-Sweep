@@ -31,6 +31,9 @@ const shared = (name, f) => function (...a) { const l = Net.rec; if (!l) return 
 const STATES = ['gone', 'free', 'held', 'tank', 'belt', 'octo', 'belt', 'free'], unseen = c => c === 0 || c === 3 || c === 6;
 const stateOf = it => it.state === 'belt' && !it.vis ? 6 : it.state === 'free' && it.life < 3 ? 7 : STATES.indexOf(it.state);
 
+// Pourquoi l'hôte a coupé : numéro de fermeture d'une connexion WebSocket.
+const CUT = { 1013: 'La partie est complète pour l’instant.', 1001: 'L’hôte a fermé la partie.' };
+
 const Net = {
   role: '',                                     // '' : seul ou à plusieurs sur ce PC, 'host', 'guest'
   locals: [], locate() { this.locals = players.filter(p => p.input.kind !== 'net'); },
@@ -55,24 +58,34 @@ const Net = {
   unhost() { this.tell(0, { t: 'bye', why: 'fin' }); appli.reseau.quitter(); for (const id of [...this.peers.keys()]) this.gone(id); this.role = ''; this.locate(); UI.drawLobby(); },
   tell(id, o, droppable = false) { appli.reseau.envoyer(id, typeof o === 'string' ? o : JSON.stringify(o), droppable); },
   link(type, id, t) {
-    if (this.role === 'guest') { if (type === 'message') this.hear(t); else if (type === 'coupe') this.lost(); return; }
+    if (this.role === 'guest') { if (type === 'message') this.hear(t); else if (type === 'coupe') this.lost(CUT[t]); return; }
     if (this.role !== 'host') return;
-    if (type === 'arrive') this.peers.set(id, { id, seats: new Map(), ok: false }); else if (type === 'part') this.gone(id); else if (type === 'retard') { if (this.seed === G.seed) this.tell(id, this.zone()); } else if (type === 'message') this.asked(id, t);
+    if (type === 'arrive') this.welcome(id); else if (type === 'part') this.gone(id); else if (type === 'retard') { if (this.inside() && this.seed === G.seed) this.tell(id, this.zone()); } else if (type === 'message') this.asked(id, t);
   },
+  /** Qui ne se présente pas, ou ne prend jamais de place, ne garde pas une connexion. */
+  welcome(id) {
+    const c = { id, seats: new Map(), ok: false, came: false, moves: 8, at: performance.now() }; this.peers.set(id, c); const out = why => { if (this.peers.get(id) === c) { this.tell(id, { t: 'bye', why }); appli.reseau.exclure(id); this.gone(id); } };
+    setTimeout(() => { if (!c.ok) out('absent'); }, 5000); setTimeout(() => { if (!c.came) out('absent'); }, 20000);
+  },
+  /** Prendre et rendre sa place redessine l'accueil de tous : quelques fois de suite, puis une par seconde. */
+  mayMove(c) { const now = performance.now(); c.moves = Math.min(8, c.moves + (now - c.at) / 1000); c.at = now; if (c.moves < 1) return false; c.moves--; return true; },
+  nameOf: j => j.name || 'Choisit son pseudo…',
+  /** Pseudos des autres, sans refaire les boutons : on peut être en train de cliquer dessus. */
+  names() { joined.forEach((j, i) => { const b = j.kind === 'net' && $('slots').children[i] && $('slots').children[i].querySelector('b'); if (b) b.textContent = this.nameOf(j); }); },
   /** Message d'un invité. */
   asked(id, t) {
     const c = this.peers.get(id); let m; try { m = JSON.parse(t); } catch (e) { return; } if (!c || !m || typeof m !== 'object') return;
     if (!c.ok) {
-      if (m.t !== 'hello') return; if (m.v !== RULES) { this.tell(id, { t: 'bye', why: 'version' }); appli.reseau.exclure(id); return; }
+      if (m.t !== 'hello') return; if (m.v !== RULES) { this.tell(id, { t: 'bye', why: 'version' }); appli.reseau.exclure(id); this.gone(id); return; }
       c.ok = true; this.tell(id, { t: 'hi', id }); this.tell(id, this.room()); if (this.inside() && this.seed === G.seed) { this.flush(true); this.tell(id, this.zone()); } return;
     }
     if (m.t === 'in') { for (const l of arr(m.i, 4)) { const e = arr(l, 4), s = c.seats.get(e[0]); if (s) { const b = int(e[3], 0, 7); s.in = { x: num(e[1], -1, 1), z: num(e[2], -1, 1), b, tap: (s.in ? s.in.tap : 0) | b, at: performance.now() }; } } return; }
     if (typeof m.s !== 'string' || !SOURCE.test(m.s)) return; const s = c.seats.get(m.s), name = text(m.name, 12);
-    if (m.t === 'join' && !s) this.seat(c, m.s, name); else if (m.t === 'name' && s) { s.name = name; if (G.mode === 'lobby') UI.drawLobby(); } else if (m.t === 'leave' && s && G.mode === 'lobby') { c.seats.delete(m.s); joined.splice(joined.indexOf(s), 1); UI.drawLobby(); }
+    if (m.t === 'join' && !s) { if (this.mayMove(c)) this.seat(c, m.s, name); } else if (m.t === 'name' && s) { if (name || G.mode === 'lobby') s.name = name; if (G.mode === 'lobby') this.names(); } else if (m.t === 'leave' && s && G.mode === 'lobby' && this.mayMove(c)) { c.seats.delete(m.s); joined.splice(joined.indexOf(s), 1); UI.drawLobby(); }
   },
   inside: () => G.mode === 'play' || G.mode === 'pause',
   seat(c, src, name) {
-    let k = joined.findIndex(j => j.gone); if (k < 0) k = joined.length; if (k >= 4) return this.tell(c.id, { t: 'full' });
+    let k = joined.findIndex(j => j.gone); if (k < 0) k = joined.length; if (k >= 4) return this.tell(c.id, { t: 'full' }); c.came = true;
     // En pleine plongée, personne n'attend un pseudo.
     if (!name && G.mode !== 'lobby') name = PSEUDOS.filter(n => !joined.some(j => j.name === n))[0];
     const s = joined[k] = { kind: 'net', i: `${c.id}:${src}`, src, c: c.id, name }; c.seats.set(src, s);
@@ -86,7 +99,8 @@ const Net = {
     if (G.mode === 'lobby') { this.tidy(); UI.drawLobby(); }
   },
   tidy() { for (let i = joined.length - 1; i >= 0; i--) if (joined[i].gone) joined.splice(i, 1); },
-  kick(s) { this.tell(s.c, { t: 'bye', why: 'retire' }); appli.reseau.exclure(s.c); this.gone(s.c); },
+  kick(s) { this.tell(s.c, { t: 'bye', why: 'retire' }); appli.reseau.exclure(s.c, true); this.gone(s.c); },
+  removable() { const l = joined.map((j, i) => j.kind === 'net' && !j.gone ? `<button data-a="net-kick" data-i="${i}">Retirer ${esc(j.name)}</button>` : '').join(''); return l && `<div class="row" style="margin-top:12px">${l}</div>`; },
   /** Touches d'un invité. Muet depuis une demi-seconde (Wi-Fi perdu) : son plongeur s'arrête. */
   read(s) { const i = s.in; if (!i || performance.now() - i.at > 500) return NONE; const b = i.b | i.tap; i.tap = 0; return { x: i.x, z: i.z, grab: !!(b & 1), act: !!(b & 2), honk: !!(b & 4) }; },
 
@@ -123,7 +137,7 @@ const Net = {
   },
 
   // ---------- Invité ----------
-  id: 0, live: false, halted: false, paused: false, air: true, mask: 1, moving: new Set(), seq: 0, t0: 0, gap: 33, grT: 0, last: '', lastB: '', lastAt: 0, send: null, shut: null, wanted: [],
+  id: 0, live: false, halted: false, paused: false, air: true, mask: 1, moving: new Set(), seq: 0, t0: 0, gap: 33, grT: 0, watch: 0, heard: 0, shape: '', last: '', lastB: '', lastAt: 0, send: null, shut: null, wanted: [],
   async join(address) {
     const a = /^\s*(?:http:\/\/)?([\w.-]{1,200})(?::(\d{1,5}))?(?:\/.*)?\s*$/i.exec(address); if (!a) return UI.tip('Cette adresse est incomplète. Recopiez celle affichée chez l’hôte, par exemple 192.168.1.12:8800.');
     const at = `${a[1]}:${a[2] || PORT}`; try { localStorage.setItem('deepsweep-ami', at); } catch (e) { /* adresse à retaper */ }
@@ -132,32 +146,35 @@ const Net = {
     if (at !== location.host) { location.href = `http://${at}/`; return; }
     const ws = new WebSocket(`ws://${at}/salon`), fail = setTimeout(() => ws.close(), 8000); let ok = false; UI.tip('Connexion à la partie…');
     ws.onopen = () => { ok = true; clearTimeout(fail); this.enter(t => { if (ws.readyState === 1) ws.send(t); }, () => { ws.onclose = null; ws.close(); }); };
-    ws.onmessage = e => this.hear(e.data); ws.onclose = () => { clearTimeout(fail); if (ok) this.lost(); else UI.tip('La partie ne répond pas. L’hôte l’a peut-être fermée.'); };
+    ws.onmessage = e => this.hear(e.data); ws.onclose = e => { clearTimeout(fail); if (ok) this.lost(CUT[e.code]); else UI.tip('La partie ne répond pas. L’hôte l’a peut-être fermée.'); };
   },
   enter(send, shut) {
-    Save.write(); this.wanted = joined.filter(j => j.kind !== 'net').map(j => ({ ...j })); joined.length = 0; Object.assign(this, { role: 'guest', send, shut, id: 0, live: false, halted: false, mask: 1, last: '', gap: 33 });
+    Save.write(); this.wanted = joined.filter(j => j.kind !== 'net').map(j => ({ ...j })); joined.length = 0; Object.assign(this, { role: 'guest', send, shut, id: 0, live: false, halted: false, mask: 1, last: '', shape: '', gap: 33, heard: performance.now() });
+    // L'hôte donne signe de vie toutes les 2,5 s. Un PC éteint ou un Wi-Fi perdu ne ferme pas la connexion.
+    clearInterval(this.watch); this.watch = setInterval(() => { if (performance.now() - this.heard > 9000) this.lost('L’hôte ne répond plus. « Plusieurs PC » permet de revenir.'); }, 1000);
     G.owned = {}; this.ask({ t: 'hello', v: RULES }); UI.sel = 0; UI.lobby();
   },
   ask(o) { if (this.role === 'guest') this.send(JSON.stringify(o)); },
   lost(why = 'La connexion avec l’hôte est coupée. « Plusieurs PC » permet de revenir.') {
-    if (this.role !== 'guest') return; const own = joined.filter(j => j.kind !== 'net'); this.shut(); this.role = ''; this.live = false; this.moving.clear(); Events.stop(); joined.length = 0; joined.push(...own.map(({ kind, i, name }) => ({ kind, i, name })));
+    if (this.role !== 'guest') return; const own = joined.filter(j => j.kind !== 'net'); clearInterval(this.watch); this.shut(); this.role = ''; this.live = false; this.moving.clear(); Events.stop(); joined.length = 0; joined.push(...own.map(({ kind, i, name }) => ({ kind, i, name })));
     G.owned = Save.d.owned; G.credits = Save.d.credits; G.vac.max = 3; UI.back = null; { let i = 0; while (i + 1 < ZONES.length && Save.unlocked(i + 1)) i++; UI.sel = i; } UI.lobby(); applyUpgrades(); UI.tip(why);
   },
   /** Message de l'hôte. Un message abîmé est ignoré, le suivant remet les choses en place. */
   hear(t) {
-    let m; try { m = JSON.parse(t); } catch (e) { return; } if (this.role !== 'guest' || !m || typeof m !== 'object') return;
+    let m; try { m = JSON.parse(t); } catch (e) { return; } if (this.role !== 'guest' || !m || typeof m !== 'object') return; this.heard = performance.now();
     try {
       if (m.t === 'hi') { this.id = int(m.id, 1, 1e9); const l = this.wanted.length ? this.wanted : [coarse() ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }]; for (const j of l) { const n = j.name || Save.d.names[j.kind + j.i]; this.ask({ t: 'join', s: j.kind + j.i, name: typeof n === 'string' ? n : '' }); } }
       else if (m.t === 'room') this.arrange(m); else if (m.t === 'zone') this.dive(m); else if (m.t === 's') { if (this.live && G.mode === 'play') this.apply(m, false); } else if (m.t === 'end') this.finish(m);
       else if (m.t === 'full') UI.tip('La partie est complète : quatre plongeurs au maximum.');
-      else if (m.t === 'bye') this.lost({ version: 'Vos deux jeux n’ont pas la même version. Fermez-les et relancez-les tous les deux, puis réessayez.', retire: 'L’hôte vous a retiré de la partie.', fin: 'L’hôte a fermé la partie.' }[m.why]);
+      else if (m.t === 'bye') this.lost({ version: 'Vos deux jeux n’ont pas la même version. Fermez-les et relancez-les tous les deux, puis réessayez.', retire: 'L’hôte vous a retiré de la partie.', fin: 'L’hôte a fermé la partie.', absent: 'La partie est complète pour l’instant.' }[m.why]);
     } catch (e) { console.warn('Message réseau ignoré', e); }
   },
   arrange(m) {
     const own = new Map(joined.map(j => [j.kind + j.i, j.name])), first = !joined.length, zi = int(m.zi, 0, ZONES.length - 1); this.mask = int(m.open, 0, 31, 1) | 1 << zi; this.air = m.air !== false; joined.length = 0;
     for (const l of arr(m.seats, 4)) { const [name, owner, src] = arr(l, 3), n = text(name, 12); if (owner === this.id && typeof src === 'string' && SOURCE.test(src)) joined.push({ ...seatOf(src), name: own.get(src) || n }); else joined.push({ kind: 'net', i: joined.length, name: n, host: owner === 0 }); }
     for (const p of players) { p.input = joined[p.idx] || p.input; p.L.set(pname(p.idx)); } this.locate();
-    if (m.mode === 'lobby') {
+    const shape = [m.mode, zi, this.mask, ...joined.map(j => j.kind + j.i + !!j.host)].join(), same = shape === this.shape; this.shape = shape;
+    if (same && G.mode === 'lobby') this.names(); else if (m.mode === 'lobby') {
       if (G.mode !== 'lobby') { this.live = false; Events.stop(); UI.sel = zi; UI.lobby(); } else if (UI.sel !== zi) UI.pick(zi, true); else UI.drawLobby();
       if (first && joined.length) UI.tip('Vous êtes dans la partie. Votre pseudo s’écrit sur votre place.');
       const no = joined.findIndex(j => j.kind !== 'net' && !j.name); if (no >= 0 && first) $('name-' + no).focus();
@@ -189,8 +206,7 @@ const Net = {
       let p = players.find(p => p.idx === l[0]); const born = !p; if (born) p = makePlayer(l[0], joined[l[0]] || { kind: 'net', i: l[0], name: '' }); this.aim(p, c(l[1]), c(l[2]), c(l[3]), all || born);
       p.angle = c(l[4], 7); if (all || born) p.face.set(Math.sin(p.angle), 0, Math.cos(p.angle)); p.vel.set(num(l[5], -500, 500) / 10, 0, num(l[6], -500, 500) / 10); p.held.length = int(l[7], 0, 9); const f = int(l[8], 0, 3); p.cut = f & 1 ? decor.cuts : null; p.dash = f & 2 ? .1 : 0; p.stun = num(l[9], 0, 100) / 10; p.ko = num(l[10], 0, 100) / 10; p.o2 = num(l[11], -100, 2500) / 10; p.handle = giants[int(l[12], -1, 9, -1)] || null;
     }
-    if (players.map(p => p.idx).join() !== before) { players.sort((a, b) => a.idx - b.idx); this.locate(); if (!all) UI.cards(); tuneLamps(); }
-    if (all) tuneLamps();
+    if (players.map(p => p.idx).join() !== before) { players.sort((a, b) => a.idx - b.idx); this.locate(); UI.cards(); tuneLamps(); }
     // Buse, cuve, tapis
     const N = arr(s.n, 8), h = int(N[0], -1, 3, -1); n.holder = players.find(p => p.idx === h) || null; n.on = N[1] === 1; n.clog = int(N[2], 0, 3); n.sucking = N[3] === 1; n.R = suckRange(); this.aim(n, c(N[4]), c(N[5]), c(N[6]), all); if (!n.holder) { const a = c(N[7], 7); n.dir.set(Math.sin(a), 0, Math.cos(a)); }
     if (tank > v.tank.length) n.bulge = 1; else if (v.tank.length && !tank) Base.arm.userData.t = .5; v.tank.length = tank;
@@ -254,12 +270,12 @@ const Net = {
     let last = ''; try { last = text(localStorage.getItem('deepsweep-ami'), 60); } catch (e) { /* idem */ } const app = window.appli && appli.reseau, at = location.search === '?salon' ? location.host : last;
     const field = `<label for="net-ad">Adresse de la partie<input id="net-ad" maxlength="60" autocomplete="off" spellcheck="false" placeholder="192.168.1.12:${PORT}" value="${esc(at)}"></label>`;
     if (this.role) UI.panel(`<h2>Plusieurs PC</h2>${this.role === 'host' ? this.invite() + '<div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-unhost">Fermer la partie</button></div>' : '<p>Vous jouez chez un ami. Il choisit la zone et lance la plongée.</p><div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-quit">Quitter la partie</button></div>'}`, () => {});
-    else UI.panel(`<h2>Plusieurs PC</h2>${app ? '<p>Tous les PC doivent être sur le même réseau (même box).</p><p><b>Héberger</b> : votre progression sert à tout le monde. Si Windows demande une autorisation, acceptez pour les réseaux privés.</p><button class="go" data-a="net-host">Héberger</button><p style="margin-top:20px"><b>Rejoindre</b> : écrivez l’adresse affichée chez votre ami.</p>' : '<p>Un seul d’entre vous a besoin du jeu Windows : il ouvre « Plusieurs PC » et choisit « Héberger ». Les autres, sur le même réseau (même box), écrivent ici l’adresse affichée chez lui.</p>'}${field}<div class="row"><button ${app ? '' : 'class="go" '}data-a="net-join">Rejoindre</button><button data-a="close">Fermer</button></div>`, () => {});
+    else UI.panel(`<h2>Plusieurs PC</h2>${app ? '<p>Tous les PC doivent être sur le même réseau (même box).</p><p><b>Héberger</b> : votre progression sert à tout le monde. Si Windows demande une autorisation, acceptez pour les réseaux privés. N’hébergez que sur un réseau de confiance, comme chez vous.</p><button class="go" data-a="net-host">Héberger</button><p style="margin-top:20px"><b>Rejoindre</b> : écrivez l’adresse affichée chez votre ami.</p>' : '<p>Un seul d’entre vous a besoin du jeu Windows : il ouvre « Plusieurs PC » et choisit « Héberger ». Les autres, sur le même réseau (même box), écrivent ici l’adresse affichée chez lui.</p>'}${field}<div class="row"><button ${app ? '' : 'class="go" '}data-a="net-join">Rejoindre</button><button data-a="close">Fermer</button></div>`, () => {});
     const f = $('net-ad'); if (f) f.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.act('join'); } else if (e.code === 'Escape') { e.preventDefault(); f.blur(); UI.close(); } });
   },
   invite() { const [a, ...l] = this.where.map(esc); return a ? `<p>Partie ouverte. Sur un autre PC du même réseau, ouvrez <b class="ad">http://${a}</b> dans un navigateur, ou écrivez cette adresse dans « Plusieurs PC » du jeu Windows.</p>${l.length ? `<p class="min">Autres adresses de ce PC : ${l.join(', ')}</p>` : ''}` : '<p>Ce PC n’est relié à aucun réseau.</p>'; },
   drawBar() { const e = $('salle'); e.hidden = !this.role; if (this.role) e.innerHTML = this.role === 'host' ? this.invite() + '<button data-a="net-unhost">Fermer la partie</button>' : '<p>Vous jouez chez un ami. Il choisit la zone et lance la plongée.</p><button data-a="net-quit">Quitter la partie</button>'; },
-  act(a) { const f = $('net-ad'), v = f ? f.value : ''; UI.back = null; $('panel').hidden = true; if (a === 'host') this.host(); else if (a === 'unhost') this.unhost(); else if (a === 'join') this.join(v); else if (a === 'quit') this.lost('Vous avez quitté la partie.'); },
+  act(a, el) { if (a === 'kick') { const s = joined[+el.dataset.i]; if (s && s.kind === 'net' && !s.gone) this.kick(s); G.mode = 'play'; UI.pause(); return; } const f = $('net-ad'), v = f ? f.value : ''; UI.back = null; $('panel').hidden = true; if (a === 'host') this.host(); else if (a === 'unhost') this.unhost(); else if (a === 'join') this.join(v); else if (a === 'quit') this.lost('Vous avez quitté la partie.'); },
 };
 /** Oxygène limité ? C'est l'hôte qui règle. */
 const airOn = () => Net.role === 'guest' ? Net.air : G.opts.o2;

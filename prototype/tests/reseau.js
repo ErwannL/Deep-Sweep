@@ -1,12 +1,14 @@
 // Usage : node tests/reseau.js [partie | menus | securite] — deux PC sur le même réseau : l'hôte et un ami dans son navigateur, reliés par le vrai salon.
 // Avant : npm ci dans windows/ (le salon a besoin de « ws »).
-const { ouvrir } = require('./salon'), { bots } = require('./common'), http = require('http'), { WebSocket } = require('../../windows/node_modules/ws');
+const { ouvrir } = require('./salon'), { bots } = require('./common'), http = require('http'), net = require('net'), { WebSocket } = require('../../windows/node_modules/ws');
 let bad = 0; const check = (n, ok, info = '') => { if (!ok) bad++; console.log(ok ? '  ok  ' : ' ÉCHEC', n, ok ? '' : JSON.stringify(info)); }, attendre = ms => new Promise(r => setTimeout(r, ms));
+// Le refus d'un PC retiré s'affiche aussi dans la console du navigateur.
+const erreurs = t => t.erreurs.filter(e => !/deprecated|HTTP Authentication failed/.test(e));
 const until = (p, f, a) => p.waitForFunction(f, a, { timeout: 15000 }).then(() => true, () => false);
 
 /** Hôte et invités dont le temps n'avance que par pas(), pour aller vite et comparer les deux parties au même instant. */
-const table = async (port, noms = ['invité']) => {
-  const s = await ouvrir({ port, fige: true }), h = await s.application('hôte');
+const table = async (port, limites) => {
+  const noms = ['invité'], s = await ouvrir({ port, fige: true, limites }), h = await s.application('hôte');
   await h.evaluate(() => { UI.join({ kind: 'kb', i: 0 }); UI.rename(joined[0], 'Zoé'); window.__n = 0; const t = Net.tell; Net.tell = function (id, o, d) { if (d) window.__n++; return t.call(this, id, o, d); }; return Net.host(); }); await until(h, () => Net.role === 'host');
   const ami = async nom => { const g = await s.invite(nom), i = await h.evaluate(() => joined.length); if (!await until(g, () => Net.id && joined.some(j => j.kind === 'kb'))) throw new Error(nom + ' ne rejoint pas'); await g.evaluate(() => { window.__m = 0; const f = Net.hear; Net.hear = function (t) { f.call(this, t); if (t.startsWith('{"t":"s"')) window.__m++; }; }); return g; };
   const amis = []; for (const n of noms) amis.push(await ami(n));
@@ -33,7 +35,7 @@ const partie = async () => {
     if (!z) { await g.evaluate(() => UI.end()); const c = await g.innerText('.card'); check('bilan de l’invité : les deux pseudos, et l’hôte choisit la suite', /Zoé/.test(c) && /Max/.test(c) && /L’hôte choisit la suite/.test(c) && !/Rejouer|Zone suivante/.test(c), c); }
   }
   check('progression de l’invité intacte', await g.evaluate(() => { const s = JSON.parse(localStorage.deepsweep); return s.credits === 0 && !Object.keys(s.stars || {}).length && !Object.keys(s.owned || {}).length; }), await g.evaluate(() => localStorage.deepsweep));
-  check('aucune erreur JavaScript', !t.erreurs.filter(e => !/deprecated/.test(e)).length, t.erreurs); await t.fermer();
+  check('aucune erreur JavaScript', !erreurs(t).length, t.erreurs); await t.fermer();
 };
 
 const gestes = async () => {
@@ -60,12 +62,21 @@ const gestes = async () => {
   await h.evaluate(() => { const p = players[1]; release(p, true); nozzle.holder = p; nozzle.on = true; }); await pas(2); await g.evaluate(() => Net.lost('test')); check('l’invité à la buse part : elle est lâchée', await until(h, () => players.length === 1 && !nozzle.holder && G.mode === 'play')); check('l’invité retrouve son accueil et sa progression', await g.evaluate(() => G.mode === 'lobby' && Net.role === '' && G.credits === 0 && !G.lvl('palmes') && joined.length === 1 && joined[0].kind === 'kb'));
   await g.evaluate(() => Net.join(location.host)); check('il revient dans la même plongée', await until(g, () => Net.live && players.length === 2) && await h.evaluate(() => joined.length === 3 || joined.length === 2)); await h.evaluate(() => { G.mode = 'pause'; UI.act('quit'); Net.flush(); }); check('retour à l’accueil pour tous', await until(g, () => G.mode === 'lobby') && await h.evaluate(() => joined.length === 2 && joined.every(j => !j.gone)));
   await h.evaluate(() => { UI.sel = 0; Save.d.stars.lagon = 1; UI.pick(1); Net.flush(); }); check('l’invité voit la zone choisie, sans pouvoir la changer', await until(g, () => UI.sel === 1) && await g.evaluate(() => { UI.pick(0); UI.dive(); return UI.sel === 1 && G.mode === 'lobby' && $('bDive').disabled; }));
-  await h.evaluate(() => UI.leave(joined[1])); check('retiré par l’hôte', await until(g, () => Net.role === '' && /retiré/.test($('tip').textContent)) && await h.evaluate(() => joined.length === 1)); await g.evaluate(() => Net.join(location.host)); await until(g, () => joined.length === 2); await h.evaluate(() => Net.unhost()); check('partie fermée par l’hôte', await until(g, () => Net.role === '' && /fermé/.test($('tip').textContent)));
-  check('aucune erreur JavaScript', !t.erreurs.filter(e => !/deprecated/.test(e)).length, t.erreurs); await t.fermer();
+  // Pseudos : ceux des autres changent sans refaire les boutons, et le sien reste tel qu'on l'écrit
+  await h.evaluate(() => { window.__b = document.querySelector('#slots [data-s="1"]'); }); await g.evaluate(() => { UI.rename(joined[1], ''); }); check('sans pseudo, pas de plongée', await until(h, () => joined[1].name === '') && await h.evaluate(() => UI.dive() === false && G.mode === 'lobby' && /pas encore écrit/.test($('tip').textContent)));
+  await g.evaluate(() => { const e = $('name-1'); e.focus(); e.value = 'Jean '; e.dispatchEvent(new Event('input', { bubbles: true })); UI.drawLobby(); }); check('un espace en cours de frappe n’est pas perdu', await g.evaluate(() => $('name-1').value === 'Jean ' && document.activeElement.id === 'name-1') && await until(h, () => joined[1].name === 'Jean')); check('changer de pseudo ne refait pas les boutons de l’hôte', await h.evaluate(() => __b.isConnected && document.querySelector('#slots .net b').textContent === 'Jean'));
+  // Bilan
+  await h.evaluate(() => { UI.dive(0); Events.t = 1e9; Net.flush(); }); await until(g, () => Net.live); await g.evaluate(() => Net.ask({ t: 'name', s: 'kb0', name: '' })); await attendre(60); check('en plongée, un pseudo ne s’efface plus', await h.evaluate(() => joined[1].name === 'Jean')); await h.evaluate(() => { items.forEach(i => { i.state = 'gone'; }); G.cleared = G.total; Net.run(.03); Net.flush(); }); await until(g, () => G.mode === 'outro'); await h.evaluate(() => Net.link('retard', [...Net.peers.keys()][0])); await attendre(80); check('le bilan n’est pas interrompu par une image en retard', await g.evaluate(() => G.mode === 'outro'));
+  await g.evaluate(() => { UI.end(); UI.calm = 0; UI.nav(); keys.KeyF = true; UI.nav(); keys.KeyF = false; UI.nav(); }); check('« attraper » au bilan ne fait pas quitter la partie', await g.evaluate(() => Net.role === 'guest' && G.mode === 'end')); await h.evaluate(() => { UI.end(); UI.act('again'); Net.flush(); }); check('rejouer : l’invité replonge aussi', await until(g, () => Net.live && G.mode === 'play' && $('panel').hidden));
+  // Hôte éteint, partie fermée, invité retiré
+  const vu = await g.evaluate(() => Net.heard); await h.evaluate(() => { UI.pause(); }); check('signe de vie de l’hôte, même en pause', await until(g, v => Net.heard > v + 2000, vu)); await g.evaluate(() => { Net.heard -= 2e4; }); check('hôte disparu : annoncé à l’invité', await until(g, () => Net.role === '' && /ne répond plus/.test($('tip').textContent)));
+  await g.evaluate(() => Net.join(location.host)); await until(g, () => Net.live && Net.halted); check('revenu pendant la pause : il voit la pause', await g.evaluate(() => /en pause/.test($('panel').innerText))); await h.evaluate(() => { UI.close(); UI.pause(); }); check('« Retirer » dans le menu Pause', await h.evaluate(() => { const b = document.querySelector('[data-a=net-kick]'); b.click(); return players.length === 1 && G.mode === 'pause' && !document.querySelector('[data-a=net-kick]'); }) && await until(g, () => Net.role === '' && /retiré/.test($('tip').textContent)));
+  await g.evaluate(() => Net.join(location.host)); check('un PC retiré ne revient pas', await until(g, () => /ne répond pas/.test($('tip').textContent)) && await h.evaluate(() => Net.peers.size === 0)); await h.evaluate(() => { UI.act('quit'); Net.unhost(); return Net.host(); }); await until(h, () => Net.role === 'host'); await g.evaluate(() => Net.join(location.host)); check('… sauf dans une nouvelle partie', await until(g, () => joined.length === 2)); await h.evaluate(() => Net.unhost()); check('partie fermée par l’hôte', await until(g, () => Net.role === '' && /fermé/.test($('tip').textContent)));
+  check('aucune erreur JavaScript', !erreurs(t).length, t.erreurs); await t.fermer();
 };
 
 const securite = async () => {
-  const t = await table(8862), { h, g, pas } = t, P = 8862;
+  const t = await table(8862, { arrivees: 40 }), { h, g, pas } = t, P = 8862;
   const get = (chemin, headers = {}, method = 'GET') => new Promise(ok => { const r = http.request({ host: '127.0.0.1', port: P, path: chemin, headers, method }, r => { let n = ''; r.on('data', d => { n += d; }); r.on('end', () => ok({ code: r.statusCode, h: r.headers, n })); }); r.on('error', e => ok({ code: e.code })); r.end(); });
   const ws = (o = {}, headers) => new Promise(ok => { const w = new WebSocket(`ws://127.0.0.1:${P}/salon`, { ...o, headers }), recus = []; w.on('message', d => recus.push(String(d))); w.on('open', () => ok({ w, recus, dit: m => w.send(typeof m === 'string' ? m : JSON.stringify(m)), fin: new Promise(r => w.on('close', c => r(c))) })); w.on('error', () => ok(null)); });
   const codes = await Promise.all(['/js/ui.js', '/tests/common.js', '/README.md', '/../windows/main.cjs', '/js/..%2f..%2fwindows%2fmain.cjs', '/js/%2e%2e/%2e%2e/windows/main.cjs', '/%', '/css/', '/C:/Windows/win.ini'].map(c => get(c).then(r => r.code))); check('seuls les fichiers du jeu sont servis', codes.join() === '200,404,404,404,404,404,400,404,404', codes);
@@ -74,6 +85,11 @@ const securite = async () => {
   const regle = await h.evaluate(() => RULES), entrer = async () => { const c = await ws(); c.dit({ t: 'hello', v: regle }); await attendre(60); return c; };
   let c = await ws(); c.dit({ t: 'join', s: 'kb0', name: 'Intrus' }); await attendre(80); check('rien avant la présentation', await h.evaluate(() => joined.length) === 2 && !c.recus.length); c.dit({ t: 'hello', v: '1:0' }); check('autre version : refusée avec un message', await Promise.race([c.fin, attendre(2000)]) === 1000 && c.recus.some(m => m.includes('version')), c.recus);
   c = await ws(); c.dit('x'.repeat(2000)); check('message trop gros : déconnecté', await Promise.race([c.fin, attendre(2000)]) === 1009); c = await entrer(); for (let i = 0; i < 400; i++) c.dit('{}'); check('avalanche de messages : déconnecté', await Promise.race([c.fin.then(() => 1), attendre(2000)]) === 1);
+  // Un PC du réseau qui veut gêner : mémoire, places prises pour rien, allers et retours en boucle
+  const enFile = await new Promise(ok => { const k = net.connect(P, '127.0.0.1', () => k.write(`GET /vendor/three.min.js HTTP/1.1\r\nHost: 127.0.0.1:${P}\r\n\r\n`.repeat(300))); let n = 0; k.on('data', d => { n += d.length; }); k.on('close', () => ok(n)); k.on('error', () => {}); }); check('300 demandes à la file : une seule réponse', enFile > 6e5 && enFile < 8e5, enFile);
+  const prises = await Promise.all(Array.from({ length: 40 }, () => new Promise(ok => { const k = net.connect(P, '127.0.0.1'); let vif = true; k.on('close', () => { vif = false; }); k.on('error', () => {}); setTimeout(() => { ok(vif); k.destroy(); }, 400); }))); check('un seul PC ne prend pas toutes les connexions', prises.filter(Boolean).length <= 16, prises.filter(Boolean).length);
+  await attendre(100); const muet = await ws(); check('qui ne se présente pas est renvoyé', await Promise.race([muet.fin, attendre(7000)]) === 1000 && await h.evaluate(() => Net.peers.size === 1));
+  { const { creerSalon } = require('../../windows/salon.cjs'), s = creerSalon({ fichier: async () => null, types: {}, recu() {}, port: 8872 }), { port } = await s.heberger(); let n = 0; for (let i = 0; i < 20; i++) await new Promise(ok => { const w = new WebSocket(`ws://127.0.0.1:${port}/salon`); w.on('open', () => { n++; w.terminate(); }); w.on('error', () => {}); w.on('close', ok); }); check('entrer et sortir en boucle : six fois, puis il faut attendre', n >= 6 && n <= 7, n); s.quitter(); }
   // Messages tordus d'un invité, en pleine plongée
   c = await entrer(); c.dit({ t: 'join', s: 'kb0', name: '<img src=x onerror=window.__pwn=1>' }); c.dit({ t: 'join', s: 'kb0', name: 'deux fois' }); for (const s of ['net0', '__proto__', 'kb9', 7, null, ['kb1']]) c.dit({ t: 'join', s, name: 'Intrus' }); c.dit({ t: 'join', s: 'gp0', name: { toString: 1 } }); c.dit({ t: 'join', s: 'gp1', name: 'cinquième' }); await attendre(120);
   check('quatre places, sources vérifiées, une place par source', await h.evaluate(() => joined.map(j => j.src || j.kind).join()) === 'kb,kb0,kb0,gp0' && c.recus.some(m => m.includes('"full"')), await h.evaluate(() => joined)); check('pseudo piégé affiché comme du texte', await h.evaluate(() => !window.__pwn && !document.querySelector('#slots img') && joined[2].name === '<img src=x o') && await until(g, () => joined.length === 4 && !document.querySelector('#slots img')));
@@ -91,6 +107,6 @@ const securite = async () => {
     essai(vrai, 'vraie zone'); essai({ t: 'end', stars: 'x', tgt: null, time: 'x', credits: {}, st: [[0, 'x', null, {}, -1], 7] }, 'end'); UI.end(); await new Promise(r => setTimeout(r, 200)); console.warn = erreur;
     return { n, rate: rate.slice(0, 5), pwn: !!window.__pwn, img: document.querySelectorAll('img').length, texte: $('panel').innerText.slice(0, 80) };
   }, regle); check(`hôte malveillant : ${r.n} messages truqués, aucun ne casse ni n’injecte`, r.n > 1000 && !r.rate.length && !r.pwn && !r.img, r);
-  check('aucune erreur JavaScript', !t.erreurs.filter(e => !/deprecated/.test(e)).length, t.erreurs.slice(0, 5)); await t.fermer();
+  check('aucune erreur JavaScript', !erreurs(t).length, t.erreurs.slice(0, 5)); await t.fermer();
 };
 (async () => { const q = process.argv[2], T = { partie, menus: gestes, securite }; for (const k in T) if (!q || q === k) await T[k](); console.log(bad ? `${bad} ÉCHEC(S)` : 'Tout est bon'); process.exit(bad ? 1 : 0); })();

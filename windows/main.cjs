@@ -54,7 +54,7 @@ ipcMain.on('plein', e => { e.returnValue = win.isFullScreen(); }); ipcMain.on('m
 // Partie sur plusieurs PC. En arrière-plan, la fenêtre de l'hôte doit continuer à calculer.
 ipcMain.handle('salon-heberger', async e => { if (!local(e)) return { erreur: 'Refusé.' }; const r = await salon.heberger(); if (!r.erreur) win.webContents.setBackgroundThrottling(false); return r; });
 ipcMain.handle('salon-rejoindre', (e, a) => local(e) ? salon.rejoindre(a) : { erreur: 'Refusé.' });
-ipcMain.on('salon-envoyer', (e, id, t, perissable) => { if (local(e)) salon.envoyer(id, t, perissable === true); }); ipcMain.on('salon-exclure', (e, id) => { if (local(e)) salon.exclure(id); });
+ipcMain.on('salon-envoyer', (e, id, t, perissable) => { if (local(e)) salon.envoyer(id, t, perissable === true); }); ipcMain.on('salon-exclure', (e, id, bannir) => { if (local(e)) salon.exclure(id, bannir === true); });
 ipcMain.on('salon-quitter', e => { if (local(e)) { salon.quitter(); win.webContents.setBackgroundThrottling(true); } });
 
 if (!app.requestSingleInstanceLock()) app.quit();

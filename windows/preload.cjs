@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('appli', {
     heberger: () => ipcRenderer.invoke('salon-heberger'),
     rejoindre: adresse => ipcRenderer.invoke('salon-rejoindre', String(adresse)),
     envoyer: (id, texte, perissable) => ipcRenderer.send('salon-envoyer', id, texte, perissable),
-    exclure: id => ipcRenderer.send('salon-exclure', id),
+    exclure: (id, bannir) => ipcRenderer.send('salon-exclure', id, bannir),
     quitter: () => ipcRenderer.send('salon-quitter'),
     ecouter: f => { ipcRenderer.removeAllListeners('salon'); ipcRenderer.on('salon', (e, type, id, texte) => f(type, id, texte)); },
   },

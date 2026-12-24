@@ -47,7 +47,7 @@ function drawHose(dt, t) {
   for (let q = 0; q < 14; q++) for (let i = 0; i < ROPE - 1; i++) { const A = rope[i].p, B = rope[i + 1].p; dv.copy(B).sub(A); const l = dv.length() || .001; dv.multiplyScalar((l - seg) / l * .5); if (i > 0) A.add(dv); if (i < ROPE - 2) B.sub(dv); if (i > 0 && A.y < .28) A.y = .28; if (q === 13 && i === 0) rope[0].p.set(TANK.x, 1.6, TANK.z - 2.8); }
   for (let i = 0; i < ROPE - 1; i++) { const A = rope[i].p, B = rope[i + 1].p; dv.copy(B).sub(A); const l = dv.length(); Q.setFromUnitVectors(UPV, dv.normalize()); const w = 1 + (n.sucking ? Math.max(0, Math.sin(i * .9 + t * 14)) * .4 : 0) + (n.clog && i > ROPE - 5 ? .9 : 0); hoseM.setMatrixAt(i, M4.compose(P3.copy(A).add(B).multiplyScalar(.5), Q, S3.set(w, l * 1.06, w))); } hoseM.instanceMatrix.needsUpdate = true;
   n.bulge = Math.max(0, (n.bulge || 0) - dt * 6); nozM.position.copy(n.pos); if (n.sucking) nozM.position.addScaledVector(n.dir, Math.sin(t * 45) * .03 * G.vac.power); nozM.quaternion.setFromUnitVectors(dv.set(0, -1, 0), n.dir); nozM.scale.setScalar(1 + n.bulge * .16);
-  suckM.visible = n.sucking; if (n.sucking) { const R = n.R; suckM.scale.set(R * .62, R, R * .62); suckM.position.copy(n.pos).addScaledVector(n.dir, R / 2 + .4); suckM.quaternion.setFromUnitVectors(dv.set(0, -1, 0), n.dir); } Sound.vacuum(n.sucking && G.mode === 'play' ? G.vac.power : 0);
+  suckM.visible = n.sucking; if (n.sucking) { const R = n.R; suckM.scale.set(R * .62, R, R * .62); suckM.position.copy(n.pos).addScaledVector(n.dir, R / 2 + .4); suckM.quaternion.setFromUnitVectors(dv.set(0, -1, 0), n.dir); } Sound.vacuum(n.sucking && G.mode === 'play' && !Net.halted ? G.vac.power : 0);
 }
 function moveCamera(dt, t) {
   let px, py, pz, ax, ay, az;

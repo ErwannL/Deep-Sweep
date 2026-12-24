@@ -14,7 +14,7 @@ exports.ouvrir = async ({ taille = { width: 480, height: 300 }, port = 8840, lim
     let p; const salon = creerSalon({ fichier, types: TYPES, limites, port: p0, recu: (...m) => { p.evaluate(m => window.__recu(...m), m).catch(() => {}); } }); ouverts.push(salon);
     p = await page(nom, async p => {
       await p.exposeFunction('__salon', (f, ...a) => salon[f](...a));
-      await p.addInitScript(() => { window.appli = { plein: () => false, mettrePlein() {}, quitter() {}, reseau: { heberger: () => __salon('heberger'), rejoindre: a => __salon('rejoindre', a), envoyer: (...a) => { __salon('envoyer', ...a); }, exclure: id => { __salon('exclure', id); }, quitter: () => { __salon('quitter'); }, ecouter: f => { window.__recu = f; } } }; });
+      await p.addInitScript(() => { window.appli = { plein: () => false, mettrePlein() {}, quitter() {}, reseau: { heberger: () => __salon('heberger'), rejoindre: a => __salon('rejoindre', a), envoyer: (...a) => { __salon('envoyer', ...a); }, exclure: (...a) => { __salon('exclure', ...a); }, quitter: () => { __salon('quitter'); }, ecouter: f => { window.__recu = f; } } }; });
     });
     await p.goto('file://' + path.join(JEU, 'index.html')); await p.waitForFunction(() => window.__ds); return Object.assign(p, { salon });
   };
