@@ -1,0 +1,2 @@
+# Mêmes octets partout, même après un « git clone » sous Windows : le jeu Windows reconnaît ses fichiers à leur empreinte git.
+prototype/** -text

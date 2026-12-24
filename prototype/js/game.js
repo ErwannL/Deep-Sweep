@@ -319,5 +319,6 @@ const Save = {
   // open : zones déjà ouvertes avant l'ajout de la Forêt d'Algues, qu'une ancienne sauvegarde ne doit pas perdre.
   unlocked(i) { return i === 0 || !!this.d.stars[ZONES[i - 1].id] || !!this.d.open[ZONES[i].id]; },
 };
-// Sur téléphone, une appli balayée ne prévient qu'au passage en arrière-plan.
+// Sur téléphone, une appli balayée ne prévient qu'au passage en arrière-plan. PC éteint d'un coup : rien ne prévient, on enregistre aussi pendant la partie.
+setInterval(() => Save.leave(), 5000);
 addEventListener('pagehide', () => Save.leave()); addEventListener('visibilitychange', () => { if (document.hidden) Save.leave(); });
