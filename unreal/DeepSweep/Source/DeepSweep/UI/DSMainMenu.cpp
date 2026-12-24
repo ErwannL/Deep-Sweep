@@ -14,6 +14,8 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
+#include "Widgets/SLeafWidget.h"
+#include "Rendering/DrawElements.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -39,6 +41,27 @@ static TSharedRef<SEditableTextBox> MakeField(TSharedPtr<SEditableTextBox>& Out,
 		.Padding(FMargin(12.f, 8.f));
 }
 
+/** Voile sombre a gauche du menu, qui s'efface vers la droite au lieu de s'arreter net. */
+class SDSVeil : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SDSVeil) {}
+	SLATE_END_ARGS()
+	void Construct(const FArguments&) {}
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(900.f, 100.f); }
+	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle&, bool) const override
+	{
+		const FVector2D Size = Geo.GetLocalSize();
+		const FLinearColor Dark(0.f, 0.03f, 0.07f, 0.45f), Clear(0.f, 0.03f, 0.07f, 0.f);
+		TArray<FSlateGradientStop> Stops;
+		Stops.Emplace(FVector2D::ZeroVector, Dark);
+		Stops.Emplace(Size * 0.55, Dark);
+		Stops.Emplace(Size, Clear);
+		FSlateDrawElement::MakeGradient(Out, Layer, Geo.ToPaintGeometry(), Stops, Orient_Vertical);
+		return Layer;
+	}
+};
+
 void SDSMainMenu::Construct(const FArguments& InArgs)
 {
 	Sessions = InArgs._Sessions;
@@ -47,9 +70,8 @@ void SDSMainMenu::Construct(const FArguments& InArgs)
 	ChildSlot
 	[
 		SNew(SOverlay)
-		// Voile degrade a gauche pour la lisibilite (le decor 3D reste visible a droite)
-		+ SOverlay::Slot().HAlign(HAlign_Left)
-		[ SNew(SBox).WidthOverride(640.f)[ SNew(SBorder).BorderImage(DSUI::Rounded(FLinearColor(0.f, 0.03f, 0.07f, 0.35f), 0.f)) ] ]
+		// Pour la lisibilite (le decor 3D reste visible a droite)
+		+ SOverlay::Slot().HAlign(HAlign_Left)[ SNew(SDSVeil).Visibility(EVisibility::HitTestInvisible) ]
 		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Center).Padding(FMargin(90.f, 40.f))
 		[
 			SNew(SVerticalBox)

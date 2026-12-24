@@ -69,6 +69,7 @@ Lancement direct par ligne de commande (tests) :
 | Lancer / action | G ou clic droit | X ou B |
 
 ## Commandes de debug (console `~`)
+Absentes du jeu publié (configuration Shipping). Pour les utiliser, fabriquer l'exe avec `-clientconfig=Development`.
 - `ds.Debug 1` : compteurs objets total / dormants / actifs / collectés.
 - `ds.TestNet 4` (hôte) / `ds.TestNetClient 1` (clients) : test réseau automatique (coffre à plusieurs, aspiration d'un collègue, débit).
 - `ds.EndMatch` : termine la plongée (écran de fin).
@@ -87,9 +88,9 @@ Lancement direct par ligne de commande (tests) :
 
 ## Fabriquer l'exe à partager
 ```powershell
-& "C:\Program Files\Epic Games\UE_5.4\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\unreal\DeepSweep\DeepSweep.uproject" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -prereqs -archive "-archivedirectory=$PWD\unreal\Build" -nop4 -unattended -nocompileeditor
+& "C:\Program Files\Epic Games\UE_5.4\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$PWD\unreal\DeepSweep\DeepSweep.uproject" -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -compressed -prereqs -archive "-archivedirectory=$PWD\unreal\Build" -nop4 -unattended -nocompileeditor
 ```
-Résultat : `unreal/Build/Windows/DeepSweep.exe`. Y copier `unreal/Installer/LISEZMOI.txt`, puis zipper et partager. Dans le journal, chercher « Failed to compile Material » : la fabrication se termine quand même par « BUILD SUCCESSFUL » si un matériau est cassé. À plusieurs via Hamachi : l'hôte clique *Héberger une partie*, les autres saisissent son IP Hamachi (25.x.x.x) puis *Rejoindre par IP*.
+Résultat : `unreal/Build/Windows/DeepSweep.exe`. La configuration Shipping n'ouvre aucun port réseau en solo ; la configuration Development ouvre aussi le port TCP 1985 (mesures Unreal). Copier `unreal/Installer/LISEZMOI.txt` à côté, puis zipper et partager. Dans le journal, chercher « Failed to compile Material » : la fabrication se termine quand même par « BUILD SUCCESSFUL » si un matériau est cassé. À plusieurs via Hamachi : l'hôte clique *Héberger une partie*, les autres saisissent son IP Hamachi (25.x.x.x) puis *Rejoindre par IP*.
 
 ## Avancement
 - [x] Étape 0 — squelette C++ qui compile, carte vide générée en Python

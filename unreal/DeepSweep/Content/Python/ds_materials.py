@@ -129,8 +129,6 @@ def triplanar(mat, texture, scale, x, y, kind="color"):
 SAND_D = "/Game/Textures/sand_03_diff_2k"
 SAND_N = "/Game/Textures/sand_03_nor_gl_2k"
 SAND_M = "/Game/Textures/sand_03_arm_2k"
-CSR_D = "/Game/Textures/coast_sand_rocks_02_diff_2k"
-CSR_N = "/Game/Textures/coast_sand_rocks_02_nor_gl_2k"
 ROCK_D = "/Game/Textures/rocks_ground_02_col_2k"
 ROCK_N = "/Game/Textures/rocks_ground_02_nor_gl_2k"
 ROCK_M = "/Game/Textures/rocks_ground_02_arm_2k"
@@ -193,31 +191,32 @@ def world_instance(name, parent, color, glow=0.0, rough=0.7):
 
 
 def sand_material(mpc):
-    """Fond : sable Poly Haven + plaques de sable rocheux (bruit grande echelle), grisatre quand c'est sale."""
+    """Fond : sable Poly Haven a deux echelles, dore quand c'est propre, gris-boue quand c'est sale.
+
+    La texture est un sable mouille assez sombre : CleanTint la ramene au sable clair voulu.
+    (coast_sand_rocks_02 n'est plus melangee : c'est un sol de cote couvert de mousse verte.)"""
     mat = fresh("M_DSSand", unreal.Material, unreal.MaterialFactoryNew())
-    uv = world_uv(mat, "xy", 260.0, -1300, 0)
-    uv2 = world_uv(mat, "xy", 520.0, -1300, 400)
-    sand = sample(mat, tex(SAND_D), uv, -1000, 0)
-    rocks = sample(mat, tex(CSR_D), uv2, -1000, 300)
-    patch = expr(mat, unreal.MaterialExpressionNoise, -1000, 600, scale=0.00035, output_min=-0.6, output_max=1.4, levels=2)
-    sat = expr(mat, unreal.MaterialExpressionSaturate, -850, 600)
-    MEL.connect_material_expressions(patch, "", sat, "")
-    base = lerp3(mat, sand, rocks, sat, -700, 100)
-    tint = vparam(mat, "CleanTint", unreal.LinearColor(1.05, 0.95, 0.8, 1), -700, -150)
+    uv = world_uv(mat, "xy", 260.0, -1500, 0)
+    uv2 = world_uv(mat, "xy", 910.0, -1500, 400)  # deuxieme echelle : casse la repetition du motif
+    half = const(mat, 0.5, -1000, 550)
+    sand = lerp3(mat, sample(mat, tex(SAND_D), uv, -1200, 0), sample(mat, tex(SAND_D), uv2, -1200, 300), half, -950, 100)
+    noise = expr(mat, unreal.MaterialExpressionNoise, -950, 300, scale=0.004, output_min=0.82, output_max=1.08, levels=3)
+    base = expr(mat, unreal.MaterialExpressionMultiply, -750, 150)
+    MEL.connect_material_expressions(sand, "", base, "A")
+    MEL.connect_material_expressions(noise, "", base, "B")
+    tint = vparam(mat, "CleanTint", unreal.LinearColor(4.8, 4.8, 4.0, 1), -750, -150)
     clean = expr(mat, unreal.MaterialExpressionMultiply, -500, -50)
     MEL.connect_material_expressions(base, "", clean, "A")
     MEL.connect_material_expressions(tint, "", clean, "B")
-    dirty = dirty_of(mat, base, -500, 200, fraction=0.6, darken=0.75)
+    dirty = dirty_of(mat, clean, -500, 200, fraction=0.6, darken=0.42)
     out = lerp3(mat, dirty, clean, clean_alpha(mat, mpc, -500, 400), -200, 0)
     MEL.connect_material_property(out, "", MP.MP_BASE_COLOR)
-    n1 = sample(mat, tex(SAND_N), uv, -1000, 800, "normal")
-    n2 = sample(mat, tex(CSR_N), uv2, -1000, 1000, "normal")
-    MEL.connect_material_property(lerp3(mat, n1, n2, sat, -600, 900), "", MP.MP_NORMAL)
-    arm = sample(mat, tex(SAND_M), uv, -1000, 1200, "mask")
-    rgh = expr(mat, unreal.MaterialExpressionComponentMask, -750, 1250, r=False, g=True, b=False, a=False)
+    MEL.connect_material_property(sample(mat, tex(SAND_N), uv, -1200, 800, "normal"), "", MP.MP_NORMAL)
+    arm = sample(mat, tex(SAND_M), uv, -1200, 1200, "mask")
+    rgh = expr(mat, unreal.MaterialExpressionComponentMask, -950, 1250, r=False, g=True, b=False, a=False)
     MEL.connect_material_expressions(arm, "", rgh, "")
     MEL.connect_material_property(rgh, "", MP.MP_ROUGHNESS)
-    ao = expr(mat, unreal.MaterialExpressionComponentMask, -750, 1350, r=True, g=False, b=False, a=False)
+    ao = expr(mat, unreal.MaterialExpressionComponentMask, -950, 1350, r=True, g=False, b=False, a=False)
     MEL.connect_material_expressions(arm, "", ao, "")
     MEL.connect_material_property(ao, "", MP.MP_AMBIENT_OCCLUSION)
     return finish(mat)

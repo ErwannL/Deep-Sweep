@@ -767,23 +767,25 @@ void ADSDiver::Server_Interact_Implementation(ADSInteractable* Target)
 	if (IsValid(Target) && Target->IsInRange(this) && Target->CanInteract(this)) Target->Interact(this);
 }
 
+/** Tests : place le plongeur a cote du premier objet, qui se reveille et devient attrapable. */
+static bool MoveNextToFirstItem(ADSDiver* D, APlayerController* PC)
+{
+	const UDSPickupSubsystem* Sub = D->GetWorld()->GetSubsystem<UDSPickupSubsystem>();
+	const ADSPickupManager* M = Sub ? Sub->GetManager() : nullptr;
+	if (!M || M->GetDormantItems().Num() == 0) return false;
+	const FVector P(M->GetDormantItems()[0].Location);
+	D->SetActorLocation(P + FVector(-120.f, 0.f, 120.f));
+	PC->SetControlRotation((P - D->GetActorLocation()).Rotation());
+	return true;
+}
+
 void ADSDiver::RunSellScenario()
 {
 	static int32 Step = 0;
 	const float T = GetWorld()->GetTimeSeconds();
 	APlayerController* PC = Cast<APlayerController>(Controller);
 	if (!PC) return;
-	if (Step == 0 && T > 2.f)
-	{
-		// Va a cote du premier objet : il se reveille et devient attrapable
-		const UDSPickupSubsystem* Sub = GetWorld()->GetSubsystem<UDSPickupSubsystem>();
-		const ADSPickupManager* M = Sub ? Sub->GetManager() : nullptr;
-		if (!M || M->GetDormantItems().Num() == 0) return;
-		const FVector P(M->GetDormantItems()[0].Location);
-		SetActorLocation(P + FVector(-120.f, 0.f, 120.f));
-		PC->SetControlRotation((P - GetActorLocation()).Rotation());
-		Step = 1;
-	}
+	if (Step == 0 && T > 2.f) { if (MoveNextToFirstItem(this, PC)) Step = 1; }
 	else if (Step == 1 && T > 3.f) { GrabPressed(); Step = 2; }
 	else if (Step == 2 && T > 3.5f)
 	{
@@ -813,7 +815,8 @@ void ADSDiver::RunDebugScenario()
 	const float T = GetWorld()->GetTimeSeconds();
 	APlayerController* PC = Cast<APlayerController>(Controller);
 	if (!PC) return;
-	if (Step == 0 && T > 3.f) { GrabPressed(); Step = 1; UE_LOG(LogDeepSweep, Log, TEXT("TEST grab, cible=%s"), *GetNameSafe(HoverTarget.Get())); }
+	if (Step == 0 && T > 2.f) { if (MoveNextToFirstItem(this, PC)) Step = 10; }
+	else if (Step == 10 && T > 3.f) { UE_LOG(LogDeepSweep, Log, TEXT("TEST grab, cible=%s"), *GetNameSafe(HoverTarget.Get())); GrabPressed(); Step = 1; }
 	else if (Step == 1 && T > 4.5f) { PC->ConsoleCommand(TEXT("shot showui")); Step = 2; UE_LOG(LogDeepSweep, Log, TEXT("TEST porte=%d"), Grab->NumHeld()); }
 	else if (Step == 2 && T > 5.f) { ActionPressed(); Step = 3; }
 	else if (Step == 3 && T > 5.35f) { PC->ConsoleCommand(TEXT("shot showui")); Step = 4; }
