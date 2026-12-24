@@ -96,7 +96,8 @@ def sample(mat, texture, uv, x, y, kind="color"):
     if kind == "normal":
         t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     elif kind == "mask":
-        t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+        # les textures _arm_ sont importees en TC_MASKS : tout autre type fait echouer la compilation du materiau
+        t.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     MEL.connect_material_expressions(uv, "", t, "UVs")
     return t
 
