@@ -1,7 +1,9 @@
-// Ouvre le jeu dans Chromium et injecte des bots qui jouent avec les mêmes entrées qu'un humain.
-const { chromium } = require('playwright'), path = require('path');
+// Ouvre le jeu dans Chromium, Firefox ou WebKit (NAV=firefox, NAV=webkit) et injecte des bots qui jouent avec les mêmes entrées qu'un humain.
+const playwright = require('playwright'), path = require('path'), NAV = process.env.NAV || 'chromium';
+const LAUNCH = { chromium: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }, firefox: { firefoxUserPrefs: { 'webgl.force-enabled': true } }, webkit: {} };
+exports.NAV = NAV;
 exports.open = async (opts = {}) => {
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await playwright[NAV].launch(LAUNCH[NAV]);
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, ...opts }), errors = [];
   page.on('pageerror', e => errors.push(e.stack || String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   if (opts.manual !== false) await page.addInitScript(() => { window.__dsTest = true; });

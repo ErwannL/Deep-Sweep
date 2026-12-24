@@ -3,13 +3,13 @@
 Jeu navigateur complet, 1 à 4 joueurs sur le même écran, pour **valider le fun** avant le portage Unreal Engine (voir `../GDD.md`).
 
 ## Lancer
-Double-cliquer sur `index.html` (Chrome, Edge ou Firefox). Aucune installation, fonctionne hors ligne. La progression est enregistrée dans le navigateur.
+Double-cliquer sur `index.html` (Chrome, Edge, Firefox ou Safari). Aucune installation, fonctionne hors ligne. La progression est enregistrée dans le navigateur.
 
 ## Commandes
 | Joueur | Nager | Attraper | Action | Appeler |
 |---|---|---|---|---|
 | Clavier 1 | ZQSD / WASD | F | G | H |
-| Clavier 2 | Flèches | Entrée | Maj droite | Ctrl droite |
+| Clavier 2 | Flèches | Entrée | Maj droite ou 0 (pavé) | Ctrl droite |
 | Manettes | Stick gauche | A | X ou B | Y |
 | Tactile | Stick à l'écran | Attraper | Action | Ohé |
 
@@ -44,11 +44,11 @@ Chaque joueur doit écrire son **pseudo** sur sa place à l'accueil avant de plo
 | `js/main.js` | Boucle et animations |
 
 ## Tests
-Nécessitent Node et Playwright (Chromium).
+Nécessitent Node et Playwright. Chromium par défaut ; `NAV=firefox` ou `NAV=webkit` (moteur de Safari) devant la commande pour les autres. Sous Linux sans écran, lancer Firefox avec `xvfb-run -a`, sinon il n'a pas de WebGL.
 ```bash
 node tests/features.js
 ```
 ```bash
 node tests/playthrough.js 4 4
 ```
-Le premier vérifie chaque mécanique et les menus. Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %.
+Le premier vérifie chaque mécanique, les menus et ce qui dépend du navigateur (ajouter `mech`, `menus` ou `navigateur` pour une seule partie). Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %.

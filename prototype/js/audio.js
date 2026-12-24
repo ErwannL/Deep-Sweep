@@ -4,7 +4,8 @@
 const Sound = {
   ctx: null, vol: { sfx: .8, music: .5 }, next: 0, step: 0, music: null, energy: 0,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    // « interrupted » : état propre à Safari, après un appel ou un verrouillage de l'iPhone.
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => { /* geste refusé : on réessaie au suivant */ }); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try {
       const c = this.ctx = new C(), comp = c.createDynamicsCompressor(); comp.connect(c.destination);

@@ -19,6 +19,8 @@ header p{font-weight:700;margin:0 0 18px;max-width:34em;font-size:clamp(17px,1.8
 .cta{display:flex;flex-wrap:wrap;gap:14px}
 .cta a{font:800 19px/1.2 var(--display);text-decoration:none;padding:18px 28px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 5px 0 #0005}
 .cta a:first-child{background:var(--buoy);color:#2b0d02}.cta a:hover{filter:brightness(1.08)}a:focus-visible{outline:4px solid #ffd02e;outline-offset:3px}
+/* Sur téléphone, le zip ne sert à rien : on propose d'abord de jouer */
+@media(pointer:coarse){.cta a:last-child{order:-1;background:var(--buoy);color:#2b0d02}.cta a:first-child{background:var(--paper);color:var(--ink)}}
 .meta{font-size:15px!important;margin:16px 0 0!important}
 section{padding:clamp(28px,5vw,64px);max-width:1320px;margin:auto}h2{font:900 clamp(30px,4.4vw,50px)/1.05 var(--display);letter-spacing:-.03em;margin:0 0 22px;color:var(--paper)}
 .zones{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}figure{margin:0}img{width:100%;display:block;border-radius:16px;aspect-ratio:8/5;object-fit:cover}figcaption{padding-top:8px}figcaption b{font:800 21px var(--display);display:block}

@@ -4,13 +4,25 @@
 const $ = id => document.getElementById(id);
 // ---------- Entrées ----------
 const keys = {}; let kbSeen = false, touchIn = { x: 0, z: 0, grab: false, act: false, honk: false };
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.code] = kbSeen = true; if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (e.code === 'Enter' && G.mode === 'play')) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
-addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest) UI.pause(); });
-addEventListener('pointerdown', () => Sound.init());
+// Un appui plus court qu'une image compte quand même : son relâchement attend que la boucle l'ait lu.
+const Tap = {
+  late: new Map(), fresh: new Set(),
+  down(o, k) { o[k] = true; this.fresh.add(k); this.late.delete(k); },
+  up(o, k) { if (this.fresh.has(k)) this.late.set(k, o); else o[k] = false; },
+  endFrame() { this.late.forEach((o, k) => { o[k] = false; }); this.late.clear(); this.fresh.clear(); },
+};
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; kbSeen = true; if (!e.repeat || !keys[e.code]) Tap.down(keys, e.code); if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (G.mode === 'play' && (e.code === 'Enter' || (e.ctrlKey && KEYS.has(e.code))))) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
+addEventListener('keyup', e => Tap.up(keys, e.code)); const away = () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest) UI.pause(); };
+addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); renderer.domElement.addEventListener('webglcontextlost', away);
+// Au doigt, Safari n'accepte de lancer le son qu'à la fin du toucher.
+for (const t of ['pointerdown', 'pointerup', 'click']) addEventListener(t, () => Sound.init());
+// « Appeler » du clavier 2 est Ctrl droite : avec les touches du clavier 1, elle ferait Ctrl+S, Ctrl+F… (bloqués plus haut) ou Ctrl+W, qu'on ne peut que faire confirmer.
+addEventListener('beforeunload', e => { if (G.mode === 'play' && keys.ControlRight) e.preventDefault(); });
 const KB = [
   { up: ['KeyW', 'KeyZ'], down: ['KeyS'], left: ['KeyA', 'KeyQ'], right: ['KeyD'], grab: ['KeyF'], act: ['KeyG'], honk: ['KeyH'], k: ['F', 'G'] },
   { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], grab: ['Enter', 'NumpadEnter'], act: ['ShiftRight', 'Numpad0'], honk: ['ControlRight', 'Slash'], k: ['Entrée', 'Maj droite'] },
 ];
+const KEYS = new Set(KB.flatMap(m => Object.values(m).flat()));
 const NONE = { x: 0, z: 0, grab: false, act: false, honk: false }, held = a => a.some(k => keys[k]);
 const padsList = () => { try { return [...navigator.getGamepads()].filter(Boolean); } catch (e) { return []; } };
 function readInput(s) {
@@ -29,7 +41,7 @@ function setupTouch() {
   const st = $('stick'), nub = st.firstChild; let id = null; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / 52, y = (e.clientY - r.top - r.height / 2) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } touchIn.x = l < .2 ? 0 : x; touchIn.z = l < .2 ? 0 : y; nub.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
   st.addEventListener('pointerdown', e => { id = e.pointerId; st.setPointerCapture(id); mv(e); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
   const up = e => { if (e.pointerId === id) { id = null; touchIn.x = touchIn.z = 0; nub.style.transform = ''; } }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-  for (const [b, k] of [['tGrab', 'grab'], ['tAct', 'act'], ['tHonk', 'honk']]) { const e = $(b); e.addEventListener('pointerdown', ev => { touchIn[k] = true; try { e.setPointerCapture(ev.pointerId); } catch (x) { /* pointeur déjà relâché */ } }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, () => { touchIn[k] = false; }); }
+  for (const [b, k] of [['tGrab', 'grab'], ['tAct', 'act'], ['tHonk', 'honk']]) { const e = $(b); e.addEventListener('pointerdown', ev => { Tap.down(touchIn, k); try { e.setPointerCapture(ev.pointerId); } catch (x) { /* pointeur déjà relâché */ } }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, () => Tap.up(touchIn, k)); }
 }
 
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -71,7 +83,7 @@ const UI = {
   close() { $('panel').hidden = true; const b = this.back; this.back = null; if (b) b(); },
   contracts: () => G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''),
   pause() { if (G.mode !== 'play') return; G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p><h3>Contrats</h3><ul>${this.contracts()}</ul><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); },
-  help() { const b = this.back, m = G.mode, c = coarse(), t = '<tr><th>Tactile</th><td>Manche à&nbsp;l’écran</td><td>Attraper</td><td>Action</td><td>Ohé</td></tr>'; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr>${c ? t : ''}<tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr>${c ? '' : t}</table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
+  help() { const b = this.back, m = G.mode, c = coarse(), t = '<tr><th>Tactile</th><td>Manche à&nbsp;l’écran</td><td>Attraper</td><td>Action</td><td>Ohé</td></tr>'; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr>${c ? t : ''}<tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite${c ? '' : ' ou 0&nbsp;(pavé)'}</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr>${c ? '' : t}</table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
   options() {
     const m = G.mode, c = (k, t) => `<label for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${G.opts[k] ? 'checked' : ''}></label>`, r = (k, t) => `<label for="o-${k}">${t}<input type="range" id="o-${k}" min="0" max="1" step=".05" value="${G.opts[k]}"></label>`;
     this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
