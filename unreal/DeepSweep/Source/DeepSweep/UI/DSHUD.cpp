@@ -167,7 +167,11 @@ void ADSHUD::DrawTopBar(const ADSGameState* GS)
 
 void ADSHUD::DrawStationLabels(const ADSDiver* Me)
 {
-	// Panneaux flottants des stations (comptoir, buse, console, levier, boutique, objets geants...)
+	// Panneaux flottants des stations (comptoir, buse, console, levier, boutique, objets geants...).
+	// Le plus proche est place en premier ; les suivants se decalent pour ne jamais se chevaucher
+	// ni passer sous la barre d'etat ou les objectifs.
+	struct FPlate { FString Text; FVector2D P; float Dist; FLinearColor Col; };
+	TArray<FPlate> Plates;
 	for (TActorIterator<ADSInteractable> It(GetWorld()); It; ++It)
 	{
 		const FString Txt = It->GetStationLabel().ToString();
@@ -176,10 +180,29 @@ void ADSHUD::DrawStationLabels(const ADSDiver* Me)
 		if (Dist > 4500.f) continue;
 		FVector2D P;
 		if (!ToScreen(It->GetActorLocation() + FVector(0, 0, It->LabelHeight), P)) continue;
-		const float K = FMath::Clamp(1.5f - Dist / 4000.f, 0.85f, 1.3f) * S;
-		const float W = TextWidth(Txt, 1.1f * K) + 24 * K;
-		Pill(P.X - W * 0.5f, P.Y - 6 * K, W, 34 * K, It->LabelColor.CopyWithNewOpacity(0.75f));
-		Label(Txt, P.X, P.Y, FLinearColor::White, 1.1f * K, true);
+		Plates.Add({ Txt, P, Dist, It->LabelColor });
+	}
+	Plates.Sort([](const FPlate& A, const FPlate& B) { return A.Dist < B.Dist; });
+
+	const float Top = 70 * S; // sous la barre d'etat
+	TArray<FBox2D> Taken;
+	Taken.Add(FBox2D(FVector2D(0.f, 0.f), FVector2D(496 * S, 232 * S))); // objectifs
+	for (const FPlate& L : Plates)
+	{
+		const float K = FMath::Clamp(1.5f - L.Dist / 4000.f, 0.85f, 1.3f) * S;
+		const float W = TextWidth(L.Text, 1.1f * K) + 24 * K, H = 34 * K, Row = H + 4 * S;
+		const float X = L.P.X - W * 0.5f, Y0 = FMath::Max(L.P.Y - 6 * K, Top);
+		for (int32 i = 0; i < 9; ++i)
+		{
+			// 0, puis une rangee au-dessus, une au-dessous, deux au-dessus...
+			const float Y = Y0 + ((i % 2) ? -1.f : 1.f) * ((i + 1) / 2) * Row;
+			const FBox2D Box(FVector2D(X, Y), FVector2D(X + W, Y + H));
+			if (Y < Top || Taken.ContainsByPredicate([&Box](const FBox2D& B) { return B.Intersect(Box); })) continue;
+			Taken.Add(Box);
+			Pill(X, Y, W, H, L.Col.CopyWithNewOpacity(0.75f));
+			Label(L.Text, L.P.X, Y + 6 * K, FLinearColor::White, 1.1f * K, true);
+			break;
+		}
 	}
 }
 
