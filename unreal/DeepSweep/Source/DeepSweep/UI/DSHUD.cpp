@@ -281,7 +281,8 @@ void ADSHUD::DrawObjectives(const ADSDiver* Me, const ADSGameState* GS)
 		if (O.bDone || Shown >= 3) continue;
 		Pill(X, Y, 470 * S, 32 * S, FLinearColor(0.f, 0.05f, 0.1f, Shown == 0 ? 0.75f : 0.5f));
 		Label((Shown == 0 ? TEXT("> ") : TEXT("   ")) + O.Text, X + 12 * S, Y + 5 * S, Shown == 0 ? FLinearColor(1.f, 0.95f, 0.55f) : FLinearColor(1, 1, 1, 0.75f), 1.05f * S);
-		if (Shown == 0 && O.Target && !bMarked) { Marker(O.Target->GetActorLocation() + FVector(0, 0, 260.f), O.Mark, FLinearColor(1.f, 0.9f, 0.35f)); bMarked = true; }
+		// En portant un objet, le comptoir a deja son repere "Vends ici"
+		if (Shown == 0 && O.Target && !bMarked && !(O.Target == Counter && Me->GetGrab() && Me->GetGrab()->NumHeld() > 0)) { Marker(O.Target->GetActorLocation() + FVector(0, 0, 260.f), O.Mark, FLinearColor(1.f, 0.9f, 0.35f)); bMarked = true; }
 		Y += 36 * S;
 		++Shown;
 	}
@@ -397,7 +398,7 @@ void ADSHUD::DrawRadio(const ADSGameState* GS)
 	const float Age = Now - RadioTime;
 	if (Age < 0.f || Age > 11.f) return;
 	const float A = FMath::Clamp(FMath::Min(Age * 3.f, (11.f - Age) * 1.5f), 0.f, 1.f);
-	const float W = 760 * S, X = 30 * S, Y = Canvas->ClipY - 230 * S;
+	const float W = 760 * S, X = 30 * S, Y = Canvas->ClipY - 290 * S; // au-dessus des aides [G] / [F]
 	DrawRect(FLinearColor(0.f, 0.05f, 0.1f, 0.78f * A), X, Y, W, 110 * S);
 	DrawRect(FLinearColor(1.f, 0.75f, 0.2f, A), X, Y, 6 * S, 110 * S);
 	// texte en 2-3 lignes (coupe sur les espaces)
