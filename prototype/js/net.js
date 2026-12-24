@@ -1,5 +1,5 @@
 // Partie sur plusieurs PC du même réseau. L'hôte (le jeu Windows) calcule toute la partie ; les invités lui envoient leurs touches
-// et affichent ce qu'il décrit, 30 fois par seconde. La progression reste celle de l'hôte.
+// et affichent ce qu'il décrit, à chaque image ou presque. La progression reste celle de l'hôte.
 // Rien de ce qui arrive d'un autre PC n'est utilisé tel quel : nombres bornés, numéros vérifiés, textes coupés et affichés comme du texte.
 'use strict';
 
@@ -128,7 +128,7 @@ const Net = {
     if (this.role !== 'host' || !this.peers.size) { this.fx.length = 0; this.was = G.mode; return; }
     const r = this.room(); if (r !== this.sent) { this.sent = r; this.tell(0, r); }
     if (this.inside() && this.seed !== G.seed) { this.seed = G.seed; this.count = Math.min(items.length, MAX_ITEMS); this.tell(0, this.zone()); }
-    else if (this.seed === G.seed && (now || (G.mode === 'play' && performance.now() - this.at >= 30) || (this.was === 'play' && G.mode !== 'play' && G.mode !== 'lobby'))) {
+    else if (this.seed === G.seed && (now || (G.mode === 'play' && performance.now() - this.at >= 15) || (this.was === 'play' && G.mode !== 'play' && G.mode !== 'lobby'))) {
       const from = this.count; this.count = Math.min(items.length, MAX_ITEMS); const s = this.state(false); if (this.count > from) { s.m = this.kinds(from); s.m0 = from; }
       if (this.fx.length) s.f = this.fx.splice(0); this.at = performance.now(); this.tell(0, s, true);
     }
@@ -194,7 +194,7 @@ const Net = {
   /** Va vers une position reçue d'ici le prochain envoi. */
   aim(o, x, y, z, snap) { o.from = o.from || V(); o.to = (o.to || V()).set(x, y, z); if (snap || o.pos.distanceToSquared(o.to) > 60) o.pos.copy(o.to); o.from.copy(o.pos); },
   apply(s, all) {
-    if (!s || typeof s !== 'object') return; const now = performance.now(); if (this.t0 && !all) this.gap = lerp(this.gap, clamp(now - this.t0, 16, 150), .1); this.t0 = now; this.seq++;
+    if (!s || typeof s !== 'object') return; const now = performance.now(); if (this.t0 && !all) this.gap = lerp(this.gap, clamp(now - this.t0, 10, 150), .1); this.t0 = now; this.seq++;
     const c = (v, max = 60) => num(v, -max * 100, max * 100) / 100, g = arr(s.g, 10), v = G.vac, n = nozzle, T = num(g[0], 0, 1e8) / 100, tank = int(g[6], 0, 80);
     G.time = all || Math.abs(T - G.time) > .5 ? T : lerp(G.time, T, .1); G.credits = int(g[1], 0, 1e9); G.total = int(g[3], 1, 1e5, 1); G.cleared = int(g[2], 0, G.total); G.combo = int(g[4], 0, 1e5); v.power = int(g[5], 1, 5, 2); G.comp.press = num(g[7], 0, 100) / 100; G.shake = Math.max(G.shake, num(g[8], 0, 100) / 100);
     // Améliorations

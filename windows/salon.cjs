@@ -8,7 +8,7 @@ const PORT = 8800, LIMITES = {
   arrivees: 6, uneToutesLes: 2000, // un PC qui entre et sort en boucle attend son tour (ms)
   message: 1024,                  // octets d'un message d'ami (ses touches, son pseudo)
   parSeconde: 100, reserve: 200,  // messages d'un ami
-  retard: 256 * 1024,             // retard d'un ami au-delà duquel on saute des images de la partie
+  retard: 64 * 1024,              // retard d'un ami au-delà duquel on saute des images de la partie
   coupe: 8 * 1024 * 1024,         // retard au-delà duquel on le déconnecte
   battement: 2500,                // un ami muet pendant trois battements est parti (PC en veille, Wi-Fi perdu) ; il apprend au même rythme que l'hôte est là
   hote: 4 * 1024 * 1024,          // octets d'un message de l'hôte
