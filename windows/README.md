@@ -19,7 +19,7 @@ Seulement pour la fenêtre, l'installateur ou une nouvelle version d'Electron (�
 1. Augmenter `../site/VERSION` : l'application prend ce numéro, et une installation ne se met à jour que vers un numéro plus grand.
 2. `npm ci && npm test && npm run build` (Linux avec `sudo apt install nsis`, sans Wine, ou Windows avec `makensis` dans le PATH).
 3. Essayer `dist/Deep-Sweep.exe` sous Windows.
-4. Publier une Release GitHub `vX.Y.Z` avec ce fichier, toujours nommé **`Deep-Sweep.exe`** : le bouton du site pointe dessus.
+4. Publier une Release GitHub `vX.Y.Z` avec ce fichier, toujours nommé **`Deep-Sweep.exe`** : le bouton du site pointe dessus. Si le numéro de `site/VERSION` change dans la même branche, publier la Release d'abord, fusionner ensuite.
 
 Les applications déjà installées téléchargent alors l'installateur, contrôlent son empreinte SHA-256 et le lancent à la fermeture du jeu.
 
@@ -29,6 +29,6 @@ Les applications déjà installées téléchargent alors l'installateur, contrô
 - Une branche avant sa fusion, sur une application installée : `$env:DEEP_SWEEP_BRANCHE = 'ma-branche'`, puis lancer le jeu depuis la même fenêtre PowerShell.
 
 ## À savoir
-- La progression est dans `%APPDATA%\Deep Sweep`, à part de celle du navigateur. Désinstaller la garde. `journal.txt`, au même endroit, aide à comprendre un problème.
+- La progression est dans `%APPDATA%\Deep Sweep`, à part de celle du navigateur. Désinstaller la garde. `progression.json` en est la copie de secours, reprise si Chromium perd la sienne. `journal.txt`, au même endroit, aide à comprendre un problème.
 - L'installateur désinstalle l'ancien jeu Unreal (versions 0.x), dont la mise à jour intégrée lance directement `Deep-Sweep.exe`.
 - L'exe n'est pas signé : Windows affiche « Windows a protégé votre ordinateur » à la première installation. Un certificat payant l'éviterait.
