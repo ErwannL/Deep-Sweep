@@ -62,7 +62,7 @@ else {
     const telecharger = (u, o) => net.fetch(u, o); Menu.setApplicationMenu(null);
     // Le jeu n'a besoin d'aucune autorisation (caméra, position, notifications…).
     session.defaultSession.setPermissionRequestHandler((w, p, ok) => ok(false)); session.defaultSession.setPermissionCheckHandler(() => false);
-    contenu = creerContenu({ livre: path.join(__dirname, app.isPackaged ? 'jeu' : '../prototype'), cache: dans('jeu'), telecharger, log, branche: process.env.DEEP_SWEEP_BRANCHE });
+    contenu = creerContenu({ version: app.getVersion(), livre: path.join(__dirname, app.isPackaged ? 'jeu' : '../prototype'), cache: dans('jeu'), telecharger, log, branche: process.env.DEEP_SWEEP_BRANCHE });
     log(`Deep Sweep ${app.getVersion()}, Electron ${process.versions.electron}, ${os.version()} ${os.release()}, jeu ${contenu.id}`);
     protocol.handle('jeu', async r => {
       const f = decodeURIComponent(new URL(r.url).pathname).slice(1) || 'index.html', b = await contenu.fichier(f);

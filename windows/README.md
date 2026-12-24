@@ -11,13 +11,13 @@ Le même jeu que sur le site, dans sa propre fenêtre : l'application (Electron)
 | `build.mjs` | Fabrique `dist/Deep-Sweep.exe` |
 
 ## Le jeu change
-Rien à faire : à son lancement, l'application compare ses fichiers à ceux de la branche par défaut, comme le serveur du site, et reprend ceux qui ont changé (empreinte git contrôlée). Une version qui ne démarre pas est refusée, et le joueur garde celle livrée avec l'application. **Toute fusion dans la branche par défaut arrive donc chez les joueurs Windows, comme sur le site.**
+Rien à faire : à son lancement, l'application compare ses fichiers à ceux de la branche par défaut, comme le serveur du site, et reprend ceux qui ont changé (empreinte git contrôlée), sauf si elle est plus récente que `site/VERSION` sur le dépôt. Une version qui ne démarre pas est refusée, et le joueur garde celle livrée avec l'application. **Toute fusion dans la branche par défaut arrive donc chez les joueurs Windows, comme sur le site.**
 
 ## L'application change
 Seulement pour la fenêtre, l'installateur ou une nouvelle version d'Electron (à suivre pour la sécurité : seules les trois dernières versions majeures sont corrigées).
 
 1. Augmenter `../site/VERSION` : l'application prend ce numéro, et une installation ne se met à jour que vers un numéro plus grand.
-2. `npm ci && npm test && npm run build` (Linux, avec `sudo apt install nsis`, sans Wine).
+2. `npm ci && npm test && npm run build` (Linux avec `sudo apt install nsis`, sans Wine, ou Windows avec `makensis` dans le PATH).
 3. Essayer `dist/Deep-Sweep.exe` sous Windows.
 4. Publier une Release GitHub `vX.Y.Z` avec ce fichier, toujours nommé **`Deep-Sweep.exe`** : le bouton du site pointe dessus.
 

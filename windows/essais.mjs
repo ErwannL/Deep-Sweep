@@ -18,16 +18,17 @@ process.on('exit', () => rmSync(T, { recursive: true, force: true }));
   for (const f of ['README.md', 'tests/common.js', '../main.cjs', 'js/../../main.cjs', 'js/..', 'C:/x', '/etc/passwd', 'choix.json', '']) assert(!duJeu(f), f);
   const LIVRE = join(T, 'livre'); for (const f of lire(JEU).fichiers) cpSync(join(JEU, f.chemin), join(LIVRE, f.chemin));
   // Faux GitHub : un dossier, dont on change les fichiers.
-  const DEPOT = join(T, 'depot'); cpSync(LIVRE, DEPOT, { recursive: true }); let demandes = [], abimer = null, panne = false;
+  const DEPOT = join(T, 'depot'); cpSync(LIVRE, DEPOT, { recursive: true }); let demandes = [], abimer = null, panne = false, vDepot = '2.4.0';
   const telecharger = async url => {
     demandes.push(url); if (panne) throw new Error('hors ligne'); if (url.includes('api.github.com')) return Response.json({ sha: 'a'.repeat(40), truncated: false, tree: [...lire(DEPOT).fichiers.map(f => ({ type: 'blob', path: 'prototype/' + f.chemin, sha: f.sha, size: 10 })), { type: 'blob', path: 'site/index.html', sha: 'b'.repeat(40), size: 1 }, { type: 'blob', path: 'prototype/tests/x.js', sha: 'b'.repeat(40), size: 1 }] });
-    const f = url.split('/prototype/')[1]; return new Response(f === abimer ? 'abîmé' : readFileSync(join(DEPOT, f)));
+    if (url.endsWith('/site/VERSION')) return new Response(vDepot + '\n'); const f = url.split('/prototype/')[1]; return new Response(f === abimer ? 'abîmé' : readFileSync(join(DEPOT, f)));
   };
-  const cache = join(T, 'cache'), ouvrir = (livre = LIVRE) => creerContenu({ livre, cache, telecharger }), texte = async (c, f) => String(await c.fichier(f));
+  const cache = join(T, 'cache'), ouvrir = (livre = LIVRE) => creerContenu({ version: '2.4.0', livre, cache, telecharger }), texte = async (c, f) => String(await c.fichier(f));
   let c = ouvrir(); await c.reprendre(); assert.equal(demandes.length, 1); dire('mêmes fichiers que le dépôt : rien n\'est téléchargé');
 
-  writeFileSync(join(DEPOT, 'js/ui.js'), '// version 2'); demandes = []; const avant = c.id; await c.reprendre();
-  assert.equal(demandes.length, 2); assert.equal(c.id, avant); assert.notEqual(await texte(c, 'js/ui.js'), '// version 2'); c.choisir(); assert.equal(await texte(c, 'js/ui.js'), '// version 2'); assert.equal(await texte(c, 'js/game.js'), readFileSync(join(JEU, 'js/game.js'), 'utf8'));
+  writeFileSync(join(DEPOT, 'js/ui.js'), '// version 2'); const avant = c.id; vDepot = '2.3.1'; await c.reprendre(); c.choisir(); assert.equal(c.id, avant); vDepot = '2.4.0'; dire('application en avance sur le dépôt : ses fichiers restent');
+  demandes = []; await c.reprendre();
+  assert.equal(demandes.length, 3); assert.equal(c.id, avant); assert.notEqual(await texte(c, 'js/ui.js'), '// version 2'); c.choisir(); assert.equal(await texte(c, 'js/ui.js'), '// version 2'); assert.equal(await texte(c, 'js/game.js'), readFileSync(join(JEU, 'js/game.js'), 'utf8'));
   dire('un fichier change : lui seul est téléchargé, et la page déjà ouverte ne change pas'); const v2 = c.id;
   c = ouvrir(); assert.equal(c.id, v2); panne = true; await assert.rejects(c.reprendre()); assert.equal(c.id, v2); panne = false; dire('relancé, même hors ligne : la dernière version reste');
 

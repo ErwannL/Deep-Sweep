@@ -97,7 +97,7 @@ Section
   RMDir /r "$INSTDIR.nouveau"
   ClearErrors
   SetOutPath "$INSTDIR.nouveau"
-  File /r "${APPLI}/*"
+  File /r "${APPLI}\*"
   WriteUninstaller "$INSTDIR.nouveau\desinstaller.exe"
   SetOutPath $TEMP
   ${If} ${Errors}

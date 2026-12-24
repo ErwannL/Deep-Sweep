@@ -1,6 +1,6 @@
 // Fichiers du jeu affichés dans la fenêtre : ceux livrés avec l'application, ou ceux que le site sert depuis, repris sur GitHub.
 // Le site suit la branche par défaut du dépôt et l'application aussi : les deux jeux sont donc toujours les mêmes.
-const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto');
+const fs = require('node:fs'), path = require('node:path'), { createHash } = require('node:crypto'), { plusRecent } = require('./maj.cjs');
 
 const DEPOT = 'ErwannL/Deep-Sweep', MAX = 50e6;
 // Les fichiers que site/build.sh met en ligne, et eux seuls.
@@ -14,8 +14,8 @@ function lire(dossier) {
   return { dossier, fichiers: l, id: identifiant(l) };
 }
 
-/** livre : dossier fourni avec l'application ; cache : dossier où ranger les versions reprises ; telecharger : fetch ; branche : pour essayer une branche avant sa fusion. */
-function creerContenu({ livre, cache, telecharger, branche, log = () => {} }) {
+/** version : celle de l'application ; livre : dossier fourni avec elle ; cache : dossier où ranger les versions reprises ; telecharger : fetch ; branche : pour essayer une branche avant sa fusion. */
+function creerContenu({ version, livre, cache, telecharger, branche, log = () => {} }) {
   const origine = lire(livre), note = path.join(cache, 'choix.json');
   let actif = origine, suivant = null, suspect = null;   // suivant : repris, affiché au prochain chargement de la page
   // refus : version qui n'a pas démarré ici ; elle n'est pas reprise tant que le dépôt n'a pas changé. livre : version de l'application au moment du choix.
@@ -35,10 +35,13 @@ function creerContenu({ livre, cache, telecharger, branche, log = () => {} }) {
     if (id === actif.id || id === lireNote().refus) return;
     if (id === origine.id) { noter({}); suivant = origine; return; }
     if (!l.some(f => f.chemin === 'index.html') || l.reduce((t, f) => t + f.taille, 0) > MAX) throw new Error('fichiers du jeu inattendus');
+    const brut = async f => Buffer.from(await (await demander(`https://raw.githubusercontent.com/${DEPOT}/${a.sha}/${f}`, signal)).arrayBuffer());
+    // Application publiée juste avant la fusion, ou version d'essai : ses fichiers sont en avance sur le dépôt, on les garde.
+    if (plusRecent(version, String(await brut('site/VERSION')).trim())) return;
     const dest = path.join(cache, id), tmp = dest + '.tmp'; fs.rmSync(tmp, { recursive: true, force: true });
     await Promise.all(l.map(async f => {
       const deja = [actif, origine].find(c => c.fichiers.some(x => x.chemin === f.chemin && x.sha === f.sha));
-      const b = deja ? fs.readFileSync(path.join(deja.dossier, f.chemin)) : Buffer.from(await (await demander(`https://raw.githubusercontent.com/${DEPOT}/${a.sha}/prototype/${f.chemin}`, signal)).arrayBuffer());
+      const b = deja ? fs.readFileSync(path.join(deja.dossier, f.chemin)) : await brut('prototype/' + f.chemin);
       if (empreinte(b) !== f.sha) throw new Error(`${f.chemin} abîmé pendant le téléchargement`);
       const ou = path.join(tmp, f.chemin); fs.mkdirSync(path.dirname(ou), { recursive: true }); fs.writeFileSync(ou, b);
     }));
