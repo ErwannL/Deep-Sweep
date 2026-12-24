@@ -46,6 +46,8 @@ private:
 	FString LatestVersion;
 	FString DownloadUrl;
 	FString InstallerUrl;
+	/** SHA-256 de l'installateur annonce par GitHub, en hexadecimal minuscule. */
+	FString InstallerSha256;
 	FString ReleaseNotes;
 	FString Error;
 	int64 TotalBytes = 0;

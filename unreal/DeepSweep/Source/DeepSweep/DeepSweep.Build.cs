@@ -10,5 +10,6 @@ public class DeepSweep : ModuleRules
 			"Niagara", "PhysicsCore", "NetCore", "UMG", "Slate", "SlateCore",
 			"OnlineSubsystem", "OnlineSubsystemUtils", "CableComponent", "AudioMixer", "AudioExtensions", "HTTP", "Json", "EngineSettings"
 		});
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "OpenSSL"); // SHA-256 de l'installateur telecharge
 	}
 }

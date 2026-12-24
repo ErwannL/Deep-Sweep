@@ -16,6 +16,35 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 
+#define UI UI_ST
+THIRD_PARTY_INCLUDES_START
+#include <openssl/evp.h>
+THIRD_PARTY_INCLUDES_END
+#undef UI
+
+/** SHA-256 d'un fichier en hexadecimal minuscule, lu par blocs. Vide si la lecture echoue. */
+static FString Sha256OfFile(const FString& File)
+{
+	TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*File));
+	EVP_MD_CTX* Ctx = EVP_MD_CTX_new();
+	if (!Reader || !Ctx || EVP_DigestInit_ex(Ctx, EVP_sha256(), nullptr) != 1) { EVP_MD_CTX_free(Ctx); return FString(); }
+	TArray<uint8> Block;
+	Block.SetNumUninitialized(1024 * 1024);
+	bool bOk = true;
+	for (int64 Left = Reader->TotalSize(); bOk && Left > 0;)
+	{
+		const int64 N = FMath::Min<int64>(Left, Block.Num());
+		Reader->Serialize(Block.GetData(), N);
+		bOk = !Reader->IsError() && EVP_DigestUpdate(Ctx, Block.GetData(), size_t(N)) == 1;
+		Left -= N;
+	}
+	uint8 Hash[EVP_MAX_MD_SIZE];
+	unsigned int Len = 0;
+	bOk = bOk && EVP_DigestFinal_ex(Ctx, Hash, &Len) == 1;
+	EVP_MD_CTX_free(Ctx);
+	return bOk ? BytesToHex(Hash, int32(Len)).ToLower() : FString();
+}
+
 void UDSUpdateSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -84,6 +113,8 @@ void UDSUpdateSubsystem::Recheck()
 				{
 					S->DownloadUrl = Url; // l'installateur en priorite
 					S->InstallerUrl = Url;
+					FString Digest;
+					S->InstallerSha256 = O->TryGetStringField(TEXT("digest"), Digest) && Digest.RemoveFromStart(TEXT("sha256:")) ? Digest.ToLower() : FString();
 					int64 Size = 0;
 					if (O->TryGetNumberField(TEXT("size"), Size)) S->TotalBytes = Size;
 					break;
@@ -106,7 +137,8 @@ void UDSUpdateSubsystem::OpenDownload() const
 void UDSUpdateSubsystem::StartInstall()
 {
 	if (State == EDSUpdateState::Downloading || State == EDSUpdateState::Installing) return;
-	if (InstallerUrl.IsEmpty()) { OpenDownload(); return; }
+	// Sans empreinte pour verifier le fichier, on n'execute rien : le joueur telecharge depuis la page GitHub.
+	if (InstallerUrl.IsEmpty() || InstallerSha256.IsEmpty()) { OpenDownload(); return; }
 	const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Update"));
 	IFileManager::Get().MakeDirectory(*Dir, true);
 	const FString File = Dir / FString::Printf(TEXT("DeepSweep-Setup-%s.exe"), *LatestVersion);
@@ -144,10 +176,20 @@ void UDSUpdateSubsystem::StartInstall()
 			S->OnChanged.Broadcast();
 			return;
 		}
+		const FString Sha256 = Sha256OfFile(File);
+		if (Sha256 != S->InstallerSha256)
+		{
+			IFileManager::Get().Delete(*File);
+			S->State = EDSUpdateState::Failed;
+			S->Error = TEXT("Le fichier telecharge est abime ou modifie, il n'a pas ete installe. Reessaie.");
+			UE_LOG(LogDeepSweep, Warning, TEXT("Mise a jour : SHA-256 %s recu, %s attendu"), *Sha256, *S->InstallerSha256);
+			S->OnChanged.Broadcast();
+			return;
+		}
 		S->ReceivedBytes = Size;
 		S->State = EDSUpdateState::Installing;
 		S->OnChanged.Broadcast();
-		UE_LOG(LogDeepSweep, Log, TEXT("Mise a jour : installateur telecharge (%lld octets), lancement silencieux"), Size);
+		UE_LOG(LogDeepSweep, Log, TEXT("Mise a jour : installateur telecharge et verifie (%lld octets), lancement silencieux"), Size);
 		// Installation silencieuse : l'installateur ferme/attend le jeu, remplace les fichiers puis relance Deep Sweep
 		FProcHandle H = FPlatformProcess::CreateProc(*File, TEXT("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /SP-"), true, false, false, nullptr, 0, nullptr, nullptr);
 		if (!H.IsValid())
