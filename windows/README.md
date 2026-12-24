@@ -27,6 +27,7 @@ Les applications déjà installées téléchargent alors l'installateur, contrô
 ## Essayer
 - `npm start` : la fenêtre, avec les fichiers de `../prototype/`.
 - `npm test` : mise à jour, fenêtre, progression. Sous Linux sans écran : `xvfb-run -a npm test` avec un gestionnaire de fenêtres (openbox).
+- `node essai-reseau.mjs "<Deep Sweep.exe>" "<msedge.exe>"` : une partie à trois sur un seul PC, reliée par l'adresse du réseau (deux fenêtres du jeu et un navigateur, profils temporaires). Seul le pare-feu demande un vrai deuxième PC.
 - Une branche avant sa fusion, sur une application installée : `$env:DEEP_SWEEP_BRANCHE = 'ma-branche'`, puis lancer le jeu depuis la même fenêtre PowerShell.
 
 ## À savoir
