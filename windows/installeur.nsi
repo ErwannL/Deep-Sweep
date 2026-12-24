@@ -123,18 +123,24 @@ Section
   ${EndIf}
 
   ; Ancien jeu : son désinstallateur rend la main avant d'avoir fini, et efface les raccourcis du même nom. On l'attend avant de créer les nôtres.
-  ReadRegStr $0 HKCU "${ANCIEN}" "UninstallString"
+  ReadRegStr $0 HKCU "${ANCIEN}" "UninstallString" ; « "C:\…\unins000.exe" »
   ${If} $0 != ""
-    StrCpy $premiere "1"
-    ExecWait '$0 /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
-    ${For} $R8 1 120
-      ReadRegStr $1 HKCU "${ANCIEN}" "UninstallString"
-      ${If} $1 == ""
-        ${Break}
-      ${EndIf}
-      Sleep 500
-    ${Next}
-    Sleep 1000
+  ${AndIfNot} ${Silent}
+    StrCpy $1 $0 -1 1
+    ${If} ${FileExists} $1
+      StrCpy $premiere "1"
+      ExecWait '$0 /VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+      ${For} $R8 1 120
+        ReadRegStr $2 HKCU "${ANCIEN}" "UninstallString"
+        ${If} $2 == ""
+          ${Break}
+        ${EndIf}
+        Sleep 500
+      ${Next}
+      Sleep 1000
+    ${Else} ; dossier du jeu déjà effacé à la main : il ne reste qu'une ligne morte dans la liste des applications
+      DeleteRegKey HKCU "${ANCIEN}"
+    ${EndIf}
   ${EndIf}
 
   SetOutPath $INSTDIR ; dossier de départ des raccourcis
