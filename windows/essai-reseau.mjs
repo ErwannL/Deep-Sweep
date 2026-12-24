@@ -1,12 +1,12 @@
 // Partie sur plusieurs PC, en vrai, sur un seul PC : le jeu qui héberge, un ami dans une autre fenêtre du jeu, un autre dans un navigateur, reliés par l'adresse du réseau.
-// node essai-reseau.mjs "<Deep Sweep.exe>" ["<msedge.exe>"] : profils à part et temporaires, le jeu installé et sa progression ne sont pas touchés. Le pare-feu, lui, demande un vrai deuxième PC.
+// node essai-reseau.mjs "<Deep Sweep.exe>" ["<chrome.exe ou msedge.exe>"] : profils à part et temporaires, le jeu installé et sa progression ne sont pas touchés. Le pare-feu, lui, demande un vrai deuxième PC.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [JEU, NAVIGATEUR] = process.argv.slice(2), LINUX = process.platform === 'linux', T = mkdtempSync(join(tmpdir(), 'deep-sweep-reseau-')), dire = t => console.log('ok  ' + t), attendre = ms => new Promise(r => setTimeout(r, ms)), ouverts = [];
+const [JEU, NAVIGATEUR] = process.argv.slice(2), LINUX = process.platform === 'linux', T = mkdtempSync(join(tmpdir(), 'deep-sweep-reseau-')), dire = t => console.log('ok  ' + t), attendre = ms => new Promise(r => setTimeout(r, ms)), ouverts = []; let rates = 0;
 const GL = LINUX ? ['--no-sandbox', '--no-proxy-server', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
 
 /** Lance un programme et parle à sa page, dont l'adresse commence par « debut ». */
@@ -43,11 +43,14 @@ try {
   const amis = e ? [a, e] : [a]; await h.dans('UI.dive(0); Events.t = 1e9; 1'); for (const w of amis) await w.jusqua(`G.mode === "play" && players.length === ${amis.length + 1} && Net.live`); dire(`plongée à ${amis.length + 1}`);
   for (const [i, w] of amis.entries()) { const z = await h.dans(`players[${i + 1}].pos.z`); await w.touche('rawKeyDown', 'w', 'KeyW', 87); await h.jusqua(`players[${i + 1}].pos.z < ${z} - 2`); await w.touche('keyUp', 'w', 'KeyW', 87); } dire('chacun nage avec ses touches, l\'hôte le voit');
   for (const w of [h, ...amis]) console.log(`    ${w.nom} : ${await fluidite(w)}`); for (const [i, w] of amis.entries()) console.log(`    ${w.nom} : ${await recues(w)} états reçus par seconde, touche → mouvement ${await delai(w, i + 1)}`); console.log(`    hote : touche → mouvement ${await delai(h, 0)}`);
-  // L'hôte passe sur une autre fenêtre : la partie des amis doit continuer.
-  const t0 = await a.dans('G.time'), avant = await recues(a); fenetre(h, null); await attendre(1000); const n = await recues(a), etat = await h.dans('document.visibilityState'); fenetre(h, [0, 0, 960, 600]); assert(n > avant / 2 && await a.dans('G.time') > t0 + 4, `fenêtre de l'hôte réduite : ${n} états par seconde au lieu de ${avant}`); dire(LINUX ? 'fenêtre réduite : non essayée ici' : `fenêtre de l'hôte réduite : la partie continue (${n} états par seconde, page « ${etat} »)`);
-  const memes = 'JSON.stringify([G.credits, G.cleared, G.total, items.filter(i => i.state === "gone").length, players.map(p => p.idx)])'; await h.dans('UI.pause(); 1'); for (const w of amis) { await w.jusqua('Net.halted'); await attendre(300); assert.equal(await w.dans(memes), await h.dans(memes)); } dire('pause : même partie sur tous les écrans'); await h.dans('UI.close(); 1');
   for (const w of [h, ...amis]) { const s = (await w.envoyer('Page.captureScreenshot', { format: 'jpeg', quality: 85 })).result.data; if (s) writeFileSync(join(tmpdir(), `deep-sweep-${w.nom}.jpg`), Buffer.from(s, 'base64')); } dire(`captures : ${join(tmpdir(), 'deep-sweep-*.jpg')}`);
+  // L'hôte passe sur une autre fenêtre : la partie des amis doit continuer.
+  {
+    await h.dans('window.__c = [0, 0]; { const f = () => { __c[0]++; requestAnimationFrame(f); }; f(); setInterval(() => __c[1]++, 15); } 1'); const avant = await recues(a), t0 = await a.dans('G.time'); fenetre(h, null); await attendre(1000); await h.dans('__c = [0, 0]; 1'); const n = await recues(a), etat = await h.dans('`page « ${document.visibilityState} », ${G.mode}, ${Math.round(__c[0] / 3)} images et ${Math.round(__c[1] / 3)} battements par seconde`'), temps = await a.dans('G.time') - t0, dit = `${n} états par seconde au lieu de ${avant}, ${temps.toFixed(1)} s jouées ; chez l'hôte, ${etat}`;
+    await a.touche('rawKeyDown', 's', 'KeyS', 83); const z = await h.dans('players[1].pos.z'); await attendre(800); const nage = await h.dans('players[1].pos.z') - z; await a.touche('keyUp', 's', 'KeyS', 83); fenetre(h, [0, 0, 960, 600]); await attendre(500); if (n < avant / 2 || temps < 3.5 || nage < 1) { rates++; console.log(`ÉCHEC fenêtre de l'hôte réduite : ${dit}, nage ${nage.toFixed(1)} m`); } else dire(`fenêtre de l'hôte réduite${LINUX ? ' (non réduite sous Linux)' : ''} : ${dit}`);
+  }
+  const memes = 'JSON.stringify([G.credits, G.cleared, G.total, items.filter(i => i.state === "gone").length, players.map(p => p.idx)])'; await h.dans('UI.pause(); 1'); for (const w of amis) { await w.jusqua('Net.halted'); await attendre(300); assert.equal(await w.dans(memes), await h.dans(memes)); } dire('pause : même partie sur tous les écrans'); await h.dans('UI.close(); 1');
   a.p.kill('SIGKILL'); await a.fin; await h.jusqua(`players.length === ${amis.length}`); dire('le jeu d\'un ami coupé net : son plongeur part, la partie continue');
   h.dans('appli.quitter()').catch(() => {}); assert.equal(await Promise.race([h.fin, attendre(8000).then(() => 'bloqué')]), 0); if (e) { await e.jusqua('Net.role === "" && G.mode === "lobby"'); dire('l\'hôte quitte : l\'ami revient à l\'accueil, « ' + await e.dans('$("tip").textContent') + ' »'); assert.deepEqual(await e.dans('__err'), []); }
-  const j = readFileSync(join(h.profil, 'journal.txt'), 'utf8'); console.log(j.trim().replace(/^/gm, '    ')); assert(!/erreur|promesse|arrêtée|page :|impossible/.test(j)); console.log('Tous les essais passent.');
+  const j = readFileSync(join(h.profil, 'journal.txt'), 'utf8'); console.log(j.trim().replace(/^/gm, '    ')); assert(!/erreur|promesse|arrêtée|page :|impossible/.test(j)); assert.equal(rates, 0, 'un essai a échoué, voir plus haut'); console.log('Tous les essais passent.');
 } finally { for (const p of ouverts) if (p.exitCode === null && p.signalCode === null) { if (LINUX) p.kill('SIGKILL'); else try { execFileSync('taskkill', ['/PID', p.pid, '/T', '/F'], { stdio: 'ignore' }); } catch { /* déjà fermé */ } } await attendre(1500); rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); }

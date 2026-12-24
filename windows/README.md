@@ -32,6 +32,6 @@ Les applications déjà installées téléchargent alors l'installateur, contrô
 
 ## À savoir
 - La progression est dans `%APPDATA%\Deep Sweep`, à part de celle du navigateur. Désinstaller la garde. `progression.json` en est la copie de secours, reprise si Chromium perd la sienne. `journal.txt`, au même endroit, aide à comprendre un problème.
-- Le premier « Héberger » fait demander par Windows si Deep Sweep peut utiliser le réseau : il faut accepter pour les réseaux privés, sinon les amis ne trouvent pas la partie. La page du jeu, elle, n'a jamais accès au réseau : tout passe par `salon.cjs`.
+- Le premier « Héberger » fait demander par Windows si Deep Sweep peut utiliser le réseau : il faut accepter, sinon les amis ne trouvent pas la partie (Windows classe souvent un Wi-Fi de maison en « réseau public » : l'accord doit porter sur ce type de réseau). La page du jeu, elle, n'a jamais accès au réseau : tout passe par `salon.cjs`.
 - L'installateur désinstalle l'ancien jeu Unreal (versions 0.x), dont la mise à jour intégrée lance directement `Deep-Sweep.exe`.
 - L'exe n'est pas signé : Windows affiche « Windows a protégé votre ordinateur » à la première installation. Un certificat payant l'éviterait.
