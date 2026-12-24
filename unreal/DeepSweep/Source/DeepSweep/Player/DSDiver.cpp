@@ -773,8 +773,19 @@ void ADSDiver::RunSellScenario()
 	const float T = GetWorld()->GetTimeSeconds();
 	APlayerController* PC = Cast<APlayerController>(Controller);
 	if (!PC) return;
-	if (Step == 0 && T > 3.f) { GrabPressed(); Step = 1; }
-	else if (Step == 1 && T > 3.5f)
+	if (Step == 0 && T > 2.f)
+	{
+		// Va a cote du premier objet : il se reveille et devient attrapable
+		const UDSPickupSubsystem* Sub = GetWorld()->GetSubsystem<UDSPickupSubsystem>();
+		const ADSPickupManager* M = Sub ? Sub->GetManager() : nullptr;
+		if (!M || M->GetDormantItems().Num() == 0) return;
+		const FVector P(M->GetDormantItems()[0].Location);
+		SetActorLocation(P + FVector(-120.f, 0.f, 120.f));
+		PC->SetControlRotation((P - GetActorLocation()).Rotation());
+		Step = 1;
+	}
+	else if (Step == 1 && T > 3.f) { GrabPressed(); Step = 2; }
+	else if (Step == 2 && T > 3.5f)
 	{
 		// Teleporte devant le comptoir (debug) et le regarde
 		for (TActorIterator<ADSCounter> It(GetWorld()); It; ++It)
@@ -783,11 +794,17 @@ void ADSDiver::RunSellScenario()
 			SetActorLocation(C + FVector(-350.f, -250.f, 150.f));
 			PC->SetControlRotation((C - GetActorLocation()).Rotation() + FRotator(-10.f, 0.f, 0.f));
 		}
-		Step = 2;
+		Step = 3;
 	}
-	else if (Step == 2 && T > 5.f) { UE_LOG(LogDeepSweep, Log, TEXT("TEST vente, porte=%d"), Grab->NumHeld()); GrabPressed(); Step = 3; }
-	else if (Step == 3 && T > 5.25f) { PC->ConsoleCommand(TEXT("shot showui")); Step = 4; }
-	else if (Step == 4 && T > 6.5f) { UE_LOG(LogDeepSweep, Log, TEXT("TEST fin, porte=%d"), Grab->NumHeld()); PC->ConsoleCommand(TEXT("quit")); Step = 5; }
+	else if (Step == 3 && T > 5.f) { UE_LOG(LogDeepSweep, Log, TEXT("TEST vente, porte=%d"), Grab->NumHeld()); GrabPressed(); Step = 4; }
+	else if (Step == 4 && T > 5.25f) { PC->ConsoleCommand(TEXT("shot showui")); Step = 5; }
+	else if (Step == 5 && T > 6.5f)
+	{
+		const ADSGameState* GS = GetWorld()->GetGameState<ADSGameState>();
+		UE_LOG(LogDeepSweep, Log, TEXT("TEST fin, porte=%d credits=%d"), Grab->NumHeld(), GS ? GS->GetCredits() : -1);
+		PC->ConsoleCommand(TEXT("quit"));
+		Step = 6;
+	}
 }
 
 void ADSDiver::RunDebugScenario()
