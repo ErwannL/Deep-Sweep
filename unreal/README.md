@@ -81,7 +81,7 @@ Absentes du jeu publié (configuration Shipping). Pour les utiliser, fabriquer l
 - `ds.SetClean 0.5` : force la propreté affichée (−1 = valeur réelle).
 - `ds.TestSell 1` : scénario automatique attraper → comptoir → vendre.
 - `ds.TestGrab 1` : scénario automatique attraper → capture → lancer → capture → quitter.
-- `ds.MenuAuto update` avec `-NoInstall "-ini:Game:[/Script/EngineSettings.GeneralProjectSettings]:ProjectVersion=0.0.1"` : télécharge la dernière release et vérifie son SHA-256, sans l'installer.
+- `ds.MenuAuto update` avec `-NoInstall "-ini:Game:[/Script/EngineSettings.GeneralProjectSettings]:ProjectVersion=0.0.1"` : télécharge la dernière release et vérifie son SHA-256, sans l'installer. Avec `-CorruptUpdate` en plus, le fichier est abîmé avant le contrôle et doit être refusé.
 - `ds.AutoPilot 1` : le plongeur nage seul vers le centre de la crique.
 - `ds.ShotAt 5` : capture d'écran à 5 s puis quitte (vérification automatique).
 - `EnableCheats` puis `BugItGo x y z pitch yaw roll` : téléporte le plongeur.

@@ -11,6 +11,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/FileHelper.h"
 #include "HAL/FileManager.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Engine/GameInstance.h"
@@ -176,6 +177,10 @@ void UDSUpdateSubsystem::StartInstall()
 			S->OnChanged.Broadcast();
 			return;
 		}
+#if !UE_BUILD_SHIPPING
+		if (FParse::Param(FCommandLine::Get(), TEXT("CorruptUpdate"))) // test : un octet de trop doit suffire a tout refuser
+			FFileHelper::SaveStringToFile(TEXT("x"), *File, FFileHelper::EEncodingOptions::ForceAnsi, &IFileManager::Get(), FILEWRITE_Append);
+#endif
 		const FString Sha256 = Sha256OfFile(File);
 		if (Sha256 != S->InstallerSha256)
 		{
