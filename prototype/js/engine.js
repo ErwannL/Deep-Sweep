@@ -1,7 +1,10 @@
 // Rendu : matériaux « sous-marins », post-traitement, particules, étiquettes.
 'use strict';
 
-const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+let dice = Math.random;
+const rnd = (a = 1, b) => b === undefined ? dice() * a : a + dice() * (b - a);
+/** Même décor sur tous les PC d'une partie : dans f, rnd ne dépend que de seed. */
+function seeded(seed, f) { dice = () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; try { f(); } finally { dice = Math.random; } }
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, TAU = Math.PI * 2;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const dXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

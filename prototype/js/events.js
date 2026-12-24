@@ -13,12 +13,14 @@ const Events = {
     if (this.cur) { const c = this.cur; c.left -= dt; c.tick(dt); if (this.cur === c && (c.left <= 0 || c.done)) this.stop(); }
     else if (G.opts.events && G.clean < .93 && (this.t -= dt) <= 0) { const k = Object.keys(EV).filter(k => k !== this.last && (!EV[k].ok || EV[k].ok())); this.start(k[Math.floor(rnd(k.length))]); this.t = Math.max(38, 75 - 8 * G.N) + rnd(25); }
     for (const g of decor.geysers) {
-      g.t -= dt; const w = clamp(1 - g.t / 2.5, 0, 1); g.mat.color.setRGB(.3 + w * 2, .1 + w * .5, .05); g.ring.material.opacity = w * .8; g.ring.scale.setScalar(.4 + w * .6);
+      g.t -= dt; this.geyserLook(g);
       if (g.t < 2.5 && Math.random() < dt * 25) puff(tv.set(g.x, .8, g.z), 1, 1.5, .2);
-      if (g.t <= 0) { g.t = rnd(9, 17); blast(V(g.x, 0, g.z), 6, 17); for (let i = 0; i < 34; i++) Bub.add(g.x + rnd(-.5, .5), 1, g.z + rnd(-.5, .5), rnd(-2, 2), rnd(12, 30), rnd(-2, 2), rnd(.15, .5), rnd(.8, 1.8)); burst(tv.set(g.x, 1, g.z), 24, 0xff7a2d, 12); }
+      if (g.t <= 0) { g.t = rnd(9, 17); blast(V(g.x, 0, g.z), 6, 17); this.geyserJet(g); burst(tv.set(g.x, 1, g.z), 24, 0xff7a2d, 12); }
     }
     this.updateAngler(dt);
   },
+  geyserLook(g) { const w = clamp(1 - g.t / 2.5, 0, 1); g.mat.color.setRGB(.3 + w * 2, .1 + w * .5, .05); g.ring.material.opacity = w * .8; g.ring.scale.setScalar(.4 + w * .6); },
+  geyserJet(g) { for (let i = 0; i < 34; i++) Bub.add(g.x + rnd(-.5, .5), 1, g.z + rnd(-.5, .5), rnd(-2, 2), rnd(12, 30), rnd(-2, 2), rnd(.15, .5), rnd(.8, 1.8)); },
   updateAngler(dt) {
     const a = this.angler; if (!a) return; a.flee -= dt; let gx, gz, sp;
     let t = null, bd = 32; for (const p of players) if (p.ko <= 0 && p.pos.z < BASE_Z - 9) { const mate = players.some(q => q !== p && q.ko <= 0 && dXZ(p.pos, q.pos) < 6), d = dXZ(p.pos, a.pos) + (mate ? 12 : 0); if (d < bd) { bd = d; t = p; } }
@@ -30,6 +32,7 @@ const Events = {
   grabs(p, o) { if (this.cur && this.cur.grab) this.cur.grab(p, o); },
 };
 
+// tick : simulation, chez l'hôte seulement. look : ce qui se voit, sur chaque PC. net et sync : ce qu'un invité doit savoir (nombres).
 const EV = {
   poulpe: {
     titre: 'Poulpe voleur', radio: 'Un poulpe se sert dans MES affaires. Attrapez-le !', dur: 60, ok: () => items.some(i => i.state === 'free' && i.t.val >= 4 && !i.t.bonus),
@@ -40,10 +43,12 @@ const EV = {
     tick(dt) {
       let g; if (!this.flee) { let b = null, bs = -1e9; for (const it of items) if (it.state === 'free' && !it.t.bonus) { const s = it.t.val * 1.5 - dXZ(it.pos, this.pos); if (s > bs) { bs = s; b = it; } } if (!b || this.loot.length > 3) this.flee = true; else { g = b.pos; if (dXZ(g, this.pos) < 1.6) { b.state = 'octo'; this.loot.push(b); Sound.tone(700, .1, 'sine', .08, -300); } } }
       if (this.flee) { if (!this.exit) { this.exit = V(this.pos.x > 0 ? 35 : -35, 0, clamp(this.pos.z, -34, 14)); } g = this.exit; if (dXZ(g, this.pos) < 1.2) { UI.toast('Le poulpe a caché son butin au bord'); this.done = true; return; } }
-      const dx = g.x - this.pos.x, dz = g.z - this.pos.z, d = Math.hypot(dx, dz) || 1, s = this.flee ? 6 : 7; this.pos.x += dx / d * s * dt; this.pos.z += dz / d * s * dt; this.pos.y = 2 + Math.sin(G.time * 5) * .4; this.m.position.copy(this.pos); this.m.rotation.y = Math.atan2(dx, dz); this.m.scale.set(1 + Math.sin(G.time * 8) * .06, 1 - Math.sin(G.time * 8) * .08, 1 + Math.sin(G.time * 8) * .06); this.legs.forEach((l, i) => l.rotation.z = .5 + Math.sin(G.time * 8 + i) * .35);
+      const dx = g.x - this.pos.x, dz = g.z - this.pos.z, d = Math.hypot(dx, dz) || 1, s = this.flee ? 6 : 7; this.pos.x += dx / d * s * dt; this.pos.z += dz / d * s * dt; this.pos.y = 2 + Math.sin(G.time * 5) * .4; this.m.rotation.y = Math.atan2(dx, dz); this.look();
       this.loot.forEach((it, i) => it.pos.set(this.pos.x + Math.cos(G.time * 3 + i * 1.6), this.pos.y + 2, this.pos.z + Math.sin(G.time * 3 + i * 1.6)));
       for (const p of players) if (p.dash > 0 && dXZ(p.pos, this.pos) < 2) { this.caught(p); return; }
     },
+    look() { this.m.position.copy(this.pos); this.m.scale.set(1 + Math.sin(G.time * 8) * .06, 1 - Math.sin(G.time * 8) * .08, 1 + Math.sin(G.time * 8) * .06); this.legs.forEach((l, i) => l.rotation.z = .5 + Math.sin(G.time * 8 + i) * .35); },
+    net() { return [this.pos.x, this.pos.y, this.pos.z, this.m.rotation.y]; }, sync(a) { this.pos.set(a[0], a[1], a[2]); this.m.rotation.y = a[3]; },
     grab(p, o) { if (dXZ(p.pos, this.pos) < 3.4) o.push([-8, () => this.caught(p), 'Attraper le voleur']); },
     caught(p) { if (this.done) return; this.done = true; const v = 40 * (1 + G.zi); G.stats.octo++; G.credits += v; p.st.sold += v; popup(`+${v} ₡`, this.pos.clone().setY(4), 'hot'); burst(this.pos, 40, 0x2a1038, 10, .3); UI.toast(`${pname(p.idx)} a eu le voleur`); Sound.jingle(); },
     end() { for (const it of this.loot) if (it.state === 'octo') { it.state = 'free'; it.pos.set(clamp(this.pos.x + rnd(-1.5, 1.5), -36, 36), 2, clamp(this.pos.z + rnd(-1.5, 1.5), -36, 40)); it.vel.set(rnd(-3, 3), 3, rnd(-3, 3)); } freeTree(this.m); this.L.kill(); },
@@ -51,7 +56,9 @@ const EV = {
   tourbillon: {
     titre: 'Tourbillon', radio: 'Un tourbillon ! Il range mieux que vous. Profitez-en.', dur: 16,
     begin() { this.x = rnd(-22, 22); this.z = rnd(-24, 10); this.m = new THREE.Mesh(new THREE.CylinderGeometry(6, 1, 13, 32, 1, true), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime }, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec2 u;uniform float uTime;void main(){u=uv;vec3 p=position;p.x+=sin(uTime*2.+p.y*.4)*.7;p.z+=cos(uTime*2.+p.y*.4)*.7;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}', fragmentShader: 'varying vec2 u;uniform float uTime;void main(){float s=smoothstep(.3,1.,sin((u.x*4.-u.y*2.+uTime*1.6)*6.28318)*.5+.5);gl_FragColor=vec4(.85,1.,1.,s*.35*smoothstep(0.,.15,u.y)*smoothstep(1.,.6,u.y));}' })); this.m.userData.ownMat = true; this.m.position.set(this.x, 6.4, this.z); scene.add(this.m); },
-    tick(dt) { this.m.rotation.y -= dt * 3; const pull = (p, v, k) => { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz); if (d < 22 && d > 1.5) { const f = k * dt * (1.3 - d / 22) / d; v.x += (dx - dz * .8) * f; v.z += (dz + dx * .8) * f; return true; } }; for (const it of items) if (it.state === 'free' && pull(it.pos, it.vel, 34) && it.pos.y < 3) it.vel.y += 9 * dt; for (const p of players) if (!p.handle) pull(p.pos, p.vel, 14); if (Math.random() < dt * 30) { const a = rnd(TAU); Bub.add(this.x + Math.cos(a) * 4, .5, this.z + Math.sin(a) * 4, -Math.sin(a) * 9, 5, Math.cos(a) * 9, .16, 1.4); } },
+    look(dt) { this.m.rotation.y -= dt * 3; if (Math.random() < dt * 30) { const a = rnd(TAU); Bub.add(this.x + Math.cos(a) * 4, .5, this.z + Math.sin(a) * 4, -Math.sin(a) * 9, 5, Math.cos(a) * 9, .16, 1.4); } },
+    net() { return [this.x, this.z]; }, sync(a) { this.x = a[0]; this.z = a[1]; this.m.position.set(this.x, 6.4, this.z); },
+    tick(dt) { this.look(dt); const pull = (p, v, k) => { const dx = this.x - p.x, dz = this.z - p.z, d = Math.hypot(dx, dz); if (d < 22 && d > 1.5) { const f = k * dt * (1.3 - d / 22) / d; v.x += (dx - dz * .8) * f; v.z += (dz + dx * .8) * f; return true; } }; for (const it of items) if (it.state === 'free' && pull(it.pos, it.vel, 34) && it.pos.y < 3) it.vel.y += 9 * dt; for (const p of players) if (!p.handle) pull(p.pos, p.vel, 14); },
     end() { freeTree(this.m); },
   },
   concours: {
@@ -66,13 +73,18 @@ const EV = {
   meduses: {
     titre: 'Banc de méduses', radio: "Des méduses. Ça pique, mais ça s'aspire. 15 crédits pièce.", dur: 28,
     begin() { this.dir = rnd() < .5 ? -1 : 1; this.mat = toon({ glow: 1.1, rim: 1 }, { transparent: true, opacity: .75 }); this.j = Array.from({ length: 9 }, (_, i) => { const m = solid([[new THREE.SphereGeometry(.8, 14, 8, 0, TAU, 0, Math.PI / 2), 0xff8ad8], [tor(.72, .1, 6, 16), 0xffffff, 0, 0, 0, Math.PI / 2], ...[0, 1, 2, 3, 4, 5].map(k => [cyl(.05, .02, 1.4, 5), 0xffc4ee, Math.cos(k * TAU / 6) * .45, -.7, Math.sin(k * TAU / 6) * .45])], this.mat, false); scene.add(m); m.position.set(-this.dir * (36 + rnd(8)), 2.3, -26 + i * 5 + rnd(-2, 2)); return { m, p: m.position, o: rnd(6), on: true }; }); },
-    tick(dt) { for (const j of this.j) { if (!j.on) continue; j.p.x += this.dir * dt * 3.1; j.p.y = 2.3 + Math.sin(G.time * 2 + j.o) * .5; j.p.z += Math.sin(G.time * .7 + j.o) * dt; const s = 1 + Math.sin(G.time * 4 + j.o) * .12; j.m.scale.set(s, 2 - s, s); const n = nozzle; if (n.sucking) { const d = dXZ(j.p, n.pos), dx = j.p.x - n.pos.x, dz = j.p.z - n.pos.z; if (d < n.R && dx * n.dir.x + dz * n.dir.z > 0) { j.p.x -= dx / d * 11 * dt; j.p.z -= dz / d * 11 * dt; if (d < 1.6) { j.on = j.m.visible = false; G.credits += 15; popup('+15 ₡', n.pos.clone().setY(3.5), 'hot'); Sound.tone(520, .1, 'sine', .1, 300); continue; } } } for (const p of players) if (dXZ(p.pos, j.p) < 1.4 && hurt(p, .8, `${pname(p.idx)} a touché une méduse`)) burst(p.pos, 16, 0xfff36b, 8); } },
+    look() { for (const j of this.j) { const s = 1 + Math.sin(G.time * 4 + j.o) * .12; j.m.visible = j.on; j.m.scale.set(s, 2 - s, s); } },
+    net() { return this.j.flatMap(j => [+j.on, j.p.x, j.p.y, j.p.z]); }, sync(a) { this.j.forEach((j, i) => { j.on = a[i * 4] === 1; j.p.set(a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3]); }); },
+    tick(dt) { this.look(); for (const j of this.j) { if (!j.on) continue; j.p.x += this.dir * dt * 3.1; j.p.y = 2.3 + Math.sin(G.time * 2 + j.o) * .5; j.p.z += Math.sin(G.time * .7 + j.o) * dt; const n = nozzle; if (n.sucking) { const d = dXZ(j.p, n.pos), dx = j.p.x - n.pos.x, dz = j.p.z - n.pos.z; if (d < n.R && dx * n.dir.x + dz * n.dir.z > 0) { j.p.x -= dx / d * 11 * dt; j.p.z -= dz / d * 11 * dt; if (d < 1.6) { j.on = j.m.visible = false; G.credits += 15; popup('+15 ₡', n.pos.clone().setY(3.5), 'hot'); Sound.tone(520, .1, 'sine', .1, 300); continue; } } } for (const p of players) if (dXZ(p.pos, j.p) < 1.4 && hurt(p, .8, `${pname(p.idx)} a touché une méduse`)) burst(p.pos, 16, 0xfff36b, 8); } },
     end() { this.j.forEach(j => freeTree(j.m)); this.mat.dispose(); },
   },
   tempete: {
     titre: 'Tempête', radio: 'Avis de tempête. Accrochez ce à quoi vous tenez.', dur: 14,
     begin() { const a = rnd(TAU); this.w = V(Math.cos(a), 0, Math.sin(a)); this.o = snow.wind.clone(); },
-    tick(dt) { const k = Math.sin(clamp(this.left / 14, 0, 1) * Math.PI), g = k * (8 + Math.sin(G.time * 3) * 5); for (const it of items) if (it.state === 'free') { it.vel.x += this.w.x * g * dt * 1.5; it.vel.z += this.w.z * g * dt * 1.5; if (it.pos.y < 1.2) it.vel.y += k * 9 * dt; } for (const p of players) p.vel.addScaledVector(this.w, g * dt * .6); snow.wind.set(this.w.x * 26 * k + this.o.x, -.25, this.w.z * 26 * k); G.shake = Math.max(G.shake, k * .1); if (Math.random() < dt * 3) Sound.hiss(.8, 500, .06 * k + .001); },
+    force() { return Math.sin(clamp(this.left / 14, 0, 1) * Math.PI); },
+    look() { const k = this.force(); snow.wind.set(this.w.x * 26 * k + this.o.x, -.25, this.w.z * 26 * k); },
+    net() { return [this.w.x, this.w.z]; }, sync(a) { this.w.set(a[0], 0, a[1]); },
+    tick(dt) { this.look(); const k = this.force(), g = k * (8 + Math.sin(G.time * 3) * 5); for (const it of items) if (it.state === 'free') { it.vel.x += this.w.x * g * dt * 1.5; it.vel.z += this.w.z * g * dt * 1.5; if (it.pos.y < 1.2) it.vel.y += k * 9 * dt; } for (const p of players) p.vel.addScaledVector(this.w, g * dt * .6); G.shake = Math.max(G.shake, k * .1); if (Math.random() < dt * 3) Sound.hiss(.8, 500, .06 * k + .001); },
     end() { snow.wind.copy(this.o); },
   },
 };

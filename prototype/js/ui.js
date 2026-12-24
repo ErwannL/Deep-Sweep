@@ -12,7 +12,7 @@ const Tap = {
   endFrame() { this.late.forEach((o, k) => { o[k] = false; }); this.late.clear(); this.fresh.clear(); },
 };
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; kbSeen = true; if (!e.repeat || !keys[e.code]) Tap.down(keys, e.code); if (/^(Arrow|Space|Slash|Tab)/.test(e.code) || (G.mode === 'play' && (e.code === 'Enter' || (e.ctrlKey && KEYS.has(e.code))))) e.preventDefault(); Sound.init(); if (!e.repeat) UI.key(e.code); });
-addEventListener('keyup', e => Tap.up(keys, e.code)); const away = () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest) UI.pause(); };
+addEventListener('keyup', e => Tap.up(keys, e.code)); const away = () => { for (const k in keys) keys[k] = false; if (G.mode === 'play' && !window.__dsTest && !Net.goesOn()) UI.pause(); };
 addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); renderer.domElement.addEventListener('webglcontextlost', away);
 // Au doigt, Safari n'accepte de lancer le son qu'à la fin du toucher.
 for (const t of ['pointerdown', 'pointerup', 'click']) addEventListener(t, () => Sound.init());
@@ -26,6 +26,7 @@ const KEYS = new Set(KB.flatMap(m => Object.values(m).flat()));
 const NONE = { x: 0, z: 0, grab: false, act: false, honk: false }, held = a => a.some(k => keys[k]);
 const padsList = () => { try { return [...navigator.getGamepads()].filter(Boolean); } catch (e) { return []; } };
 function readInput(s) {
+  if (s.kind === 'net') return Net.read(s);
   if (s.kind === 'kb') { const m = KB[s.i]; return { x: held(m.right) - held(m.left), z: held(m.down) - held(m.up), grab: held(m.grab), act: held(m.act), honk: held(m.honk) }; }
   if (s.kind === 'touch') return touchIn;
   const g = padsList().find(p => p.index === s.i); if (!g) return NONE; const b = i => !!(g.buttons[i] && g.buttons[i].pressed);
@@ -33,7 +34,7 @@ function readInput(s) {
   return { x, z, grab: b(0), act: b(2) || b(1), honk: b(3), start: b(9) };
 }
 const keyNames = s => s.kind === 'kb' ? KB[s.i].k : s.kind === 'touch' ? ['Attraper', 'Action'] : ['A', 'X'];
-const srcName = s => s.kind === 'kb' ? `Clavier ${s.i + 1}` : s.kind === 'touch' ? 'Tactile' : `Manette ${s.i + 1}`;
+const srcName = s => s.kind === 'net' ? s.host ? 'Hôte' : 'En réseau' : s.kind === 'kb' ? `Clavier ${s.i + 1}` : s.kind === 'touch' ? 'Tactile' : `Manette ${s.i + 1}`;
 const coarse = () => matchMedia('(pointer:coarse)').matches;
 const sources = () => [{ kind: 'kb', i: 0 }, { kind: 'kb', i: 1 }, { kind: 'touch', i: 0 }, ...padsList().map(g => ({ kind: 'gp', i: g.index }))];
 const same = (a, b) => a.kind === b.kind && a.i === b.i;
@@ -63,25 +64,27 @@ const UI = {
   // ---------- Accueil ----------
   lobby() {
     G.mode = 'lobby'; Sound.music = null; Sound.vacuum(0); this.q = []; this.rT = 0; $('radio').classList.remove('on'); $('panel').hidden = $('hud').hidden = $('touch').hidden = true; $('lobby').hidden = false; document.body.classList.remove('touching');
-    players.forEach(p => { freeTree(p.g); p.L.kill(); if (p.H) p.H.kill(); }); players = []; crabs.forEach(c => freeTree(c.m)); crabs = []; this.pick(this.sel, true);
+    Net.tidy(); clearPlayers(); this.pick(this.sel, true);
   },
-  pick(i, force) { if (i < 0 || i >= ZONES.length || !Save.unlocked(i) || (i === this.sel && !force)) return; this.sel = i; loadZone(i); this.drawLobby(); },
+  pick(i, force) { if (Net.role === 'guest' && !force) return; if (i < 0 || i >= ZONES.length || !Net.open(i) || (i === this.sel && !force)) return; this.sel = i; loadZone(i); this.drawLobby(); },
   drawLobby() {
-    $('zones').innerHTML = ZONES.map((z, i) => { const u = Save.unlocked(i), s = Save.d.stars[z.id] || 0, b = Save.d.best[z.id]; return `<button class="zone ${i === this.sel ? 'on' : ''}" style="--z:${hex(z.look.clean)}" data-z="${i}" ${u ? '' : 'disabled'}><span>${z.nom}</span><span class="stars">${starTxt(s)}</span><small>${u ? (b ? `Record ${mmss(b)}` : z.sous) : 'Nettoyez la zone précédente'}</small><small class="g">${u ? z.gimmick : ''}</small></button>`; }).join('');
+    const guest = Net.role === 'guest'; $('bDive').disabled = guest; $('bDive').textContent = guest ? 'L’hôte lance' : 'Plonger'; Net.drawBar();
+    $('zones').innerHTML = ZONES.map((z, i) => { const u = Net.open(i), s = Save.d.stars[z.id] || 0, b = Save.d.best[z.id]; return `<button class="zone ${i === this.sel ? 'on' : ''}" style="--z:${hex(z.look.clean)}" data-z="${i}" ${u ? '' : 'disabled'}><span>${z.nom}</span><span class="stars">${starTxt(s)}</span><small>${u ? (b ? `Record ${mmss(b)}` : z.sous) : 'Nettoyez la zone précédente'}</small><small class="g">${u ? z.gimmick : ''}</small></button>`; }).join('');
     const f = document.activeElement, fs = f && f.dataset.n !== undefined && joined[+f.dataset.n] ? [f.id, f.selectionStart] : null;
-    $('slots').innerHTML = [0, 1, 2, 3].map(i => joined[i] ? `<div class="slot on" style="--c:${hex(COLORS[i])}"><input id="name-${i}" data-n="${i}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Votre pseudo" required aria-label="Pseudo du joueur ${i + 1}" value="${esc(joined[i].name || '')}"><small>${srcName(joined[i])}</small><button data-s="${i}" title="Retirer" aria-label="Retirer le joueur ${i + 1}">×</button></div>` : `<button class="slot" data-s="${i}">Place libre</button>`).join(''); if (fs) { const e = $(fs[0]); e.focus(); e.setSelectionRange(fs[1], fs[1]); }
+    $('slots').innerHTML = [0, 1, 2, 3].map(i => joined[i] && joined[i].kind === 'net' ? `<div class="slot on net" style="--c:${hex(COLORS[i])}"><b>${esc(joined[i].name || 'Choisit son pseudo…')}</b><small>${srcName(joined[i])}</small>${guest ? '' : `<button data-s="${i}" title="Retirer" aria-label="Retirer le joueur ${i + 1}">×</button>`}</div>` : joined[i] ? `<div class="slot on" style="--c:${hex(COLORS[i])}"><input id="name-${i}" data-n="${i}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Votre pseudo" required aria-label="Pseudo du joueur ${i + 1}" value="${esc(joined[i].name || '')}"><small>${srcName(joined[i])}</small><button data-s="${i}" title="Retirer" aria-label="Retirer le joueur ${i + 1}">×</button></div>` : `<button class="slot" data-s="${i}">Place libre</button>`).join(''); if (fs) { const e = $(fs[0]); e.focus(); e.setSelectionRange(fs[1], fs[1]); }
   },
-  join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { const n = Save.d.names[s.kind + s.i]; joined.push({ ...s, name: typeof n === 'string' ? n : '' }); Sound.honk(joined.length - 1); this.drawLobby(); } },
-  leave(s) { const i = joined.findIndex(j => same(j, s)); if (i >= 0) { joined.splice(i, 1); this.drawLobby(); } },
-  dive(i = this.sel) { if (document.activeElement) document.activeElement.blur(); if (!joined.length) this.join(coarse() ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); const no = joined.findIndex(j => !j.name);
+  join(s) { if (joined.length < 4 && !joined.some(j => same(j, s))) { const n = Save.d.names[s.kind + s.i], name = typeof n === 'string' ? n : ''; if (Net.role === 'guest') return Net.ask({ t: 'join', s: s.kind + s.i, name }); joined.push({ ...s, name }); Sound.honk(joined.length - 1); this.drawLobby(); } },
+  leave(s) { if (Net.role === 'guest') return Net.ask({ t: 'leave', s: s.kind + s.i }); if (s.kind === 'net') return Net.kick(s); const i = joined.findIndex(j => same(j, s)); if (i >= 0) { joined.splice(i, 1); this.drawLobby(); } },
+  dive(i = this.sel) { if (Net.role === 'guest') return; if (document.activeElement) document.activeElement.blur(); if (!joined.length) this.join(coarse() ? { kind: 'touch', i: 0 } : { kind: 'kb', i: 0 }); const no = joined.findIndex(j => !j.name);
+    if (no >= 0 && joined[no].kind === 'net') return this.tip('Un ami n’a pas encore écrit son pseudo. Il le fait sur son écran.');
     if (no >= 0) { this.tip(joined[no].kind === 'touch' ? 'Il manque un pseudo : écrivez-le sur votre place, puis touchez Plonger.' : 'Il manque un pseudo : écrivez-le, ou appuyez sur « appeler » (H, Ctrl droite, Y) pour en tirer un au hasard.'); const e = $('name-' + no); e.focus(); return; }
     this.sel = i; startZone(i); },
   tip(t) { const e = $('tip'); e.textContent = t; e.classList.add('warn'); e.scrollIntoView({ block: 'nearest' }); },
-  rename(s, name) { s.name = name; Save.d.names[s.kind + s.i] = name; Save.write(); if (joined.every(j => j.name)) { $('tip').textContent = `Tout le monde a son pseudo : ${coarse() ? 'touchez Plonger' : 'Espace ou Start pour plonger'}.`; $('tip').classList.remove('warn'); } },
+  rename(s, name) { s.name = name; Save.d.names[s.kind + s.i] = name; Save.write(); Net.ask({ t: 'name', s: s.kind + s.i, name }); if (Net.role !== 'guest' && joined.every(j => j.name)) { $('tip').textContent = `Tout le monde a son pseudo : ${coarse() ? 'touchez Plonger' : 'Espace ou Start pour plonger'}.`; $('tip').classList.remove('warn'); } },
   randomName(s) { const l = PSEUDOS.filter(n => !joined.some(j => j.name === n)); this.rename(s, l[Math.floor(rnd(l.length))]); this.drawLobby(); },
+  cards() { $('divers').innerHTML = players.map(p => `<div class="diver" style="--c:${hex(COLORS[p.idx])}"><span></span><div class="air"><i></i></div></div>`).join(''); players.forEach((p, i) => { p.card = $('divers').children[i]; p.cs = ''; }); },
   start() {
-    $('lobby').hidden = $('panel').hidden = true; $('hud').hidden = false; const t = joined.some(j => j.kind === 'touch'); $('touch').hidden = !t; document.body.classList.toggle('touching', t); this.memo = 70; G.shake = 0; camInit = false;
-    $('divers').innerHTML = players.map(p => `<div class="diver" style="--c:${hex(COLORS[p.idx])}"><span></span><div class="air"><i></i></div></div>`).join(''); players.forEach((p, i) => { p.card = $('divers').children[i]; });
+    $('lobby').hidden = $('panel').hidden = true; $('hud').hidden = false; const t = joined.some(j => j.kind === 'touch'); $('touch').hidden = !t; document.body.classList.toggle('touching', t); this.memo = 70; G.shake = 0; camInit = false; this.cards();
     this.cache = {}; this.cs = null; this.toast(G.N === 1 ? 'Seul en plongée : Bob s’occupe de la cuve' : `${G.N} plongeurs, au travail`);
   },
 
@@ -90,21 +93,21 @@ const UI = {
   focus(d) { const b = [...$('panel').querySelectorAll('button')]; if (!b.length) return; b.forEach(x => x.classList.remove('foc')); this.foc = (this.foc + d + b.length) % b.length; b[this.foc].classList.add('foc'); },
   close() { $('panel').hidden = true; const b = this.back; this.back = null; if (b) b(); },
   contracts: () => G.contracts.map(c => `<li class="${c.ok ? 'ok' : c.ko ? 'ko' : ''}">${c.c.txt(c.c.n)}${c.c.n > 1 ? ` (${Math.floor(c.v)}/${c.c.n})` : ''}</li>`).join(''),
-  pause() { if (G.mode !== 'play') return; G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p><h3>Contrats</h3><ul>${this.contracts()}</ul><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); },
+  pause() { if (G.mode !== 'play') return; if (Net.role === 'guest') return Net.menu(); G.mode = 'pause'; Sound.vacuum(0); touchIn = Object.assign(touchIn, NONE); this.panel(`<h2>Pause</h2><p>${zone.gimmick}</p>${Net.role === 'host' ? Net.invite() : ''}<h3>Contrats</h3><ul>${this.contracts()}</ul><div class="row"><button class="go" data-a="resume">Reprendre</button><button data-a="again">Recommencer</button><button data-a="help">Commandes</button><button data-a="opts">Options</button><button data-a="quit">Quitter</button></div>`, () => { G.mode = 'play'; }); Net.flush(); },
   help() { const b = this.back, m = G.mode, c = coarse(), t = '<tr><th>Tactile</th><td>Manche à&nbsp;l’écran</td><td>Attraper</td><td>Action</td><td>Ohé</td></tr>'; this.panel(`<h2>Commandes</h2><table><tr><th></th><th>Nager</th><th>Attraper</th><th>Action</th><th>Appeler</th></tr>${c ? t : ''}<tr><th>Clavier 1</th><td>ZQSD ou WASD</td><td>F</td><td>G</td><td>H</td></tr><tr><th>Clavier 2</th><td>Flèches</td><td>Entrée</td><td>Maj droite${c ? '' : ' ou 0&nbsp;(pavé)'}</td><td>Ctrl droite</td></tr><tr><th>Manette</th><td>Stick</td><td>A</td><td>X ou B</td><td>Y</td></tr>${c ? '' : t}</table><p><b>Attraper</b> ramasse, vend, achète, porte et secourt. <b>Action</b> lance un objet, allume la buse, règle la puissance, découpe (maintenir) ou donne un coup de palmes.</p><p>Trois objets ou plus de la même catégorie dans le sac font un lot : ×1,5. L'oxygène se recharge à la base et sur les bulles.</p><button class="go" data-a="close">Compris</button>`, () => { if (m === 'pause') { G.mode = 'play'; this.pause(); } else this.back = b; }); },
   options() {
     const m = G.mode, c = (k, t) => `<label for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${G.opts[k] ? 'checked' : ''}></label>`, r = (k, t) => `<label for="o-${k}">${t}<input type="range" id="o-${k}" min="0" max="1" step=".05" value="${G.opts[k]}"></label>`;
-    this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${c('o2', 'Oxygène limité')}${c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}${Plein.ok ? `<label for="o-plein">Plein écran<input type="checkbox" id="o-plein" ${Plein.get() ? 'checked' : ''}></label>` : ''}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button><button data-a="wipe">Effacer la sauvegarde</button></div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
-    for (const k of ['sfx', 'music', 'o2', 'events', 'quality']) $('o-' + k).addEventListener('input', e => { G.opts[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; applyOpts(); });
+    this.panel(`<h2>Options</h2>${r('sfx', 'Bruitages')}${r('music', 'Musique')}${Net.role === 'guest' ? '' : c('o2', 'Oxygène limité') + c('events', 'Événements aléatoires')}${c('quality', 'Effets graphiques avancés')}${Plein.ok ? `<label for="o-plein">Plein écran<input type="checkbox" id="o-plein" ${Plein.get() ? 'checked' : ''}></label>` : ''}<div class="row" style="margin-top:16px"><button class="go" data-a="close">Fermer</button>${Net.role ? '' : '<button data-a="wipe">Effacer la sauvegarde</button>'}</div>`, () => { Save.write(); if (m === 'pause') { G.mode = 'play'; this.pause(); } });
+    for (const k of ['sfx', 'music', 'o2', 'events', 'quality']) if ($('o-' + k)) $('o-' + k).addEventListener('input', e => { G.opts[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; applyOpts(); });
     if (Plein.ok) $('o-plein').addEventListener('input', e => Plein.set(e.target.checked));
   },
   end() {
     G.mode = 'end'; this.calm = performance.now() + 700; $('hud').hidden = $('touch').hidden = true; const r = G.result, next = G.zi + 1 < ZONES.length, best = (f) => players.reduce((a, b) => f(b) > f(a) ? b : a);
     const honours = G.N > 1 ? `<p>Employé du mois : ${esc(pname(best(p => p.st.sold).idx))}.${G.stats.sucked ? ` Recycleur en chef : ${esc(pname(best(p => p.st.sucked).idx))}.` : ''}${players.some(p => p.st.ko) ? ` Tête en l'air : ${esc(pname(best(p => p.st.ko).idx))}.` : ''}</p>` : '';
-    this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>${esc(pname(p.idx))}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`, null);
+    this.panel(`<span class="stars" aria-label="${r.stars} étoiles sur 3">${'★'.repeat(r.stars)}<i>${'★'.repeat(3 - r.stars)}</i></span><h2>${zone.nom} : propre</h2><p>${mmss(G.time)}${r.record ? ', nouveau record' : ''}. Objectif ${mmss(r.tgt)}. ${Math.floor(G.credits)} ₡ en caisse.</p><table>${G.contracts.map(c => `<tr><td>${c.c.txt(c.c.n)}</td><td><b>${c.ok ? 'Rempli' : 'Manqué'}</b></td></tr>`).join('')}</table><table><tr><th></th><th>Rapporté</th><th>Collègues aspirés</th><th>Casse</th><th>Pannes d'air</th></tr>${players.map(p => `<tr><th>${esc(pname(p.idx))}</th><td>${Math.round(p.st.sold)} ₡</td><td>${p.st.sucked}</td><td>${p.st.broken}</td><td>${p.st.ko}</td></tr>`).join('')}</table>${honours}${Net.role === 'guest' ? '<p>L’hôte choisit la suite.</p><div class="row"><button data-a="net-quit">Quitter la partie</button></div>' : `<div class="row">${next ? '<button class="go" data-a="next">Zone suivante</button>' : ''}<button ${next ? '' : 'class="go"'} data-a="again">Rejouer</button><button data-a="quit">Accueil</button></div>`}`, null);
   },
   act(a, el) {
-    if (a === 'resume' || a === 'close') this.close(); else if (a === 'again') { this.back = null; this.dive(G.zi); } else if (a === 'next') { this.back = null; this.dive(G.zi + 1); } else if (a === 'help') this.help(); else if (a === 'opts') this.options(); else if (a === 'quit') { this.back = null; Events.stop(); Save.write(); this.lobby(); }
+    if (a.startsWith('net-')) Net.act(a.slice(4)); else if (a === 'resume' || a === 'close') this.close(); else if (a === 'again') { this.back = null; this.dive(G.zi); } else if (a === 'next') { this.back = null; this.dive(G.zi + 1); } else if (a === 'help') this.help(); else if (a === 'opts') this.options(); else if (a === 'quit') { this.back = null; Events.stop(); Save.write(); this.lobby(); }
     else if (a === 'wipe') { if (el.dataset.sure) { Save.reset(); this.back = null; this.sel = 0; this.lobby(); } else { el.dataset.sure = 1; el.textContent = 'Tout effacer, vraiment ?'; } }
   },
   key(c) {
@@ -132,7 +135,8 @@ const UI = {
     const e = Events.cur; $('event').hidden = !e; if (e) this.set('event', `${e.titre} · ${Math.ceil(e.left)} s`);
     const cs = G.contracts.map(c => c.ok + '|' + c.ko + '|' + Math.floor(c.v)).join(); if (cs !== this.cs || !$('contracts').children.length) { this.cs = cs; $('contracts').innerHTML = this.contracts(); }
     for (const p of players) {
-      const f = clamp(p.o2 / maxO2(), 0, 1), low = G.opts.o2 && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `${pname(p.idx)} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
+      const f = clamp(p.o2 / maxO2(), 0, 1), low = airOn() && f < .25; p.card.classList.toggle('low', low); p.card.querySelector('i').style.width = f * 100 + '%'; const s = `${pname(p.idx)} · ${p.ko > 0 ? 'à sec' : p.stun > 0 ? 'sonné' : `sac ${p.held.length}/${capacity()}`}`; if (p.cs !== s) { p.cs = s; p.card.firstChild.textContent = s; }
+      if (p.input.kind === 'net') continue;
       if (!p.H) p.H = label('', () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'hint' }); const kn = keyNames(p.input); let h = ''; if (p.stun <= 0 && p.ko <= 0) { if (nozzle.holder === p) h = nozzle.clog ? `${kn[1]} ×${nozzle.clog} : déboucher` : nozzle.on ? '' : `${kn[1]} : allumer`; else if (p.opt && !p.opt[4]) h = `${kn[0]} : ${p.opt[2]}`; else if (cutTarget(p)) h = `${kn[1]} (maintenir) : découper`; else if (!p.held.length && dXZ(p.pos, CONSOLE) < 2.8) h = `${kn[1]} : puissance ${G.vac.power}/${G.vac.max}`; } p.H.set(h);
     }
   },
@@ -142,6 +146,6 @@ $('slots').addEventListener('click', e => { const b = e.target.closest('[data-s]
 $('slots').addEventListener('input', e => { const s = joined[+e.target.dataset.n]; if (s) UI.rename(s, e.target.value.trim()); });
 $('slots').addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) { e.preventDefault(); e.target.blur(); } });
 $('panel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) UI.act(b.dataset.a, b); });
-$('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bPause').onclick = () => UI.pause(); if (window.appli) { $('bQuit').hidden = false; $('bQuit').onclick = appli.quitter; }
+$('bDive').onclick = () => UI.dive(); $('bHelp').onclick = () => UI.help(); $('bOpt').onclick = () => UI.options(); $('bNet').onclick = () => Net.panel(); $('bPause').onclick = () => UI.pause(); if (window.appli) { $('bQuit').hidden = false; $('bQuit').onclick = appli.quitter; }
 document.querySelectorAll('button').forEach(b => b.addEventListener('keydown', e => { if (e.code === 'Space') e.preventDefault(); }));
 setupTouch();

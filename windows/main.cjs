@@ -2,7 +2,7 @@
 // La page est servie à une adresse fixe (jeu://deep-sweep/) : Chromium y range la progression du joueur.
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, screen, session } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { creerContenu } = require('./contenu.cjs'), { creerMaj } = require('./maj.cjs');
+const { creerContenu } = require('./contenu.cjs'), { creerMaj } = require('./maj.cjs'), { creerSalon } = require('./salon.cjs');
 
 const PAGE = 'jeu://deep-sweep/', DONNEES = app.getPath('userData'), dans = f => path.join(DONNEES, f);
 // Journal pour comprendre un problème chez un joueur : %APPDATA%\Deep Sweep\journal.txt, jamais envoyé.
@@ -18,7 +18,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const SECU = { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
 
 const reglages = { plein: true, ...(() => { try { return JSON.parse(fs.readFileSync(dans('fenetre.json'), 'utf8')); } catch { return {}; } })() };
-let win = null, contenu, maj, arrets = 0;
+let win = null, contenu, maj, salon, arrets = 0;
 const installe = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'desinstaller.exe'));
 
 function mettrePlein(v) { win.setFullScreen(v); reglages.plein = v; try { fs.writeFileSync(dans('fenetre.json'), JSON.stringify(reglages)); } catch { /* réglage oublié la prochaine fois */ } }
@@ -26,7 +26,7 @@ function mettrePlein(v) { win.setFullScreen(v); reglages.plein = v; try { fs.wri
 const enregistrer = () => { try { session.defaultSession.flushStorageData(); } catch { /* fermeture en cours */ } };
 
 async function afficher() {
-  contenu.choisir(); await win.loadURL(PAGE);
+  salon.quitter(); contenu.choisir(); await win.loadURL(PAGE);
   // window.__ds est posé à la toute fin du démarrage du jeu.
   if (await win.webContents.executeJavaScript('!!window.__ds')) return contenu.demarre();
   log(`jeu : ${contenu.id} ne démarre pas`); if (contenu.reculer()) return afficher();
@@ -51,6 +51,11 @@ function ouvrir() {
 
 const local = e => e.senderFrame?.url === PAGE;
 ipcMain.on('plein', e => { e.returnValue = win.isFullScreen(); }); ipcMain.on('mettre-plein', (e, v) => { if (local(e)) mettrePlein(v === true); }); ipcMain.on('quitter', e => { if (local(e)) win.close(); });
+// Partie sur plusieurs PC. En arrière-plan, la fenêtre de l'hôte doit continuer à calculer.
+ipcMain.handle('salon-heberger', async e => { if (!local(e)) return { erreur: 'Refusé.' }; const r = await salon.heberger(); if (!r.erreur) win.webContents.setBackgroundThrottling(false); return r; });
+ipcMain.handle('salon-rejoindre', (e, a) => local(e) ? salon.rejoindre(a) : { erreur: 'Refusé.' });
+ipcMain.on('salon-envoyer', (e, id, t, perissable) => { if (local(e)) salon.envoyer(id, t, perissable === true); }); ipcMain.on('salon-exclure', (e, id) => { if (local(e)) salon.exclure(id); });
+ipcMain.on('salon-quitter', e => { if (local(e)) { salon.quitter(); win.webContents.setBackgroundThrottling(true); } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -63,6 +68,7 @@ else {
     // Le jeu n'a besoin d'aucune autorisation (caméra, position, notifications…).
     session.defaultSession.setPermissionRequestHandler((w, p, ok) => ok(false)); session.defaultSession.setPermissionCheckHandler(() => false);
     contenu = creerContenu({ version: app.getVersion(), livre: path.join(__dirname, app.isPackaged ? 'jeu' : '../prototype'), cache: dans('jeu'), telecharger, log, branche: process.env.DEEP_SWEEP_BRANCHE });
+    salon = creerSalon({ fichier: f => contenu.fichier(f), types: TYPES, recu: (...m) => { if (win && !win.isDestroyed()) win.webContents.send('salon', ...m); }, log });
     log(`Deep Sweep ${app.getVersion()}, Electron ${process.versions.electron}, ${os.version()} ${os.release()}, jeu ${contenu.id}`);
     protocol.handle('jeu', async r => {
       const f = decodeURIComponent(new URL(r.url).pathname).slice(1) || 'index.html', b = await contenu.fichier(f);

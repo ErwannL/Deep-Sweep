@@ -3,7 +3,7 @@
 'use strict';
 
 const G = {
-  mode: 'lobby', time: 0, N: 1, credits: 0, owned: {}, total: 1, cleared: 0, combo: 0, comboT: 0, shake: 0, stats: null, contracts: [],
+  mode: 'lobby', seed: 0, time: 0, N: 1, credits: 0, owned: {}, total: 1, cleared: 0, combo: 0, comboT: 0, shake: 0, stats: null, contracts: [],
   opts: { o2: true, events: true, quality: true, sfx: .8, music: .5, manual: false },
   vac: { power: 2, max: 3, tank: [], cap: 30, fullT: 0, hose: 62 }, comp: { cat: {}, idle: 0, press: 0 },
   lvl(id) { return this.owned[id] || 0; }, get clean() { return this.cleared / this.total; },
@@ -24,21 +24,24 @@ function applyUpgrades() { const v = G.vac; v.max = 3 + G.lvl('turbo'); v.cap = 
 // ---------- Mise en place d'une zone ----------
 function makeItem(k, x, z, y) { const t = TYPES[k], it = { k, t, r: t.r, pos: V(x, y === undefined ? t.r + rnd(3) : y, z), vel: V(), state: 'free', spin: rnd(6), sc: rnd(.9, 1.15) }; items.push(it); return it; }
 function bonusItem(k, x, z, y) { const old = items.find(i => i.k === k && i.state === 'gone'); if (old) { old.state = 'free'; old.pos.set(x, y, z); old.vel.set(0, 0, 0); old.life = old.val = undefined; old.thrown = null; old.by = old.part = null; old.forced = old.jamOk = false; return old; } return items.filter(i => i.k === k).length < TYPES[k].bonus ? makeItem(k, x, z, y) : null; }
-function loadZone(i) {
-  const z = ZONES[i]; G.zi = i;
+/** net : zone décrite par l'hôte d'une partie en réseau (voir net.js), au lieu d'objets tirés au hasard. */
+function loadZone(i, net) {
+  const z = ZONES[i]; G.zi = i; G.seed = net ? net.seed : 1 + Math.floor(Math.random() * 2e9);
   items = []; giants.forEach(g => { freeTree(g.m); g.L.kill(); }); giants = []; popups.splice(0).forEach(p => p.L.kill()); if (decor) decor.cuts.forEach(c => c.L && c.L.kill());
-  buildZone(z); const dens = G.mode === 'lobby' && !players.length && !starting ? 1 : DENSITY[G.N - 1];
-  for (const [k, n] of Object.entries(z.items)) for (let j = 0; j < Math.round(n * dens); j++) { const [px, pz] = z.piles[Math.floor(rnd(z.piles.length))], a = rnd(TAU), d = Math.sqrt(rnd()) * 8; makeItem(k, clamp(px + Math.cos(a) * d, -36, 36), clamp(pz + Math.sin(a) * d, -36, 21), undefined); }
-  for (const d of z.giants) { const [m, y, h] = GIANTS[d.kind](); scene.add(m); m.rotation.y = rnd(-.4, .4); const g = { ...d, m, y, h, pos: V(d.x, y, d.z), vel: V(), who: new Set(), alive: true, vis: 0 }; g.L = label('', () => g.alive && near(g.pos, 13) ? V(g.pos.x, g.pos.y + g.h / 2 + .8, g.pos.z) : null, { cls: 'big' }); giants.push(g); }
-  for (const c of decor.cuts) c.L = label('', () => c.alive && (c.soft ? c.hit : near(c.pos, c.r + 8)) ? V(c.x, c.kind === 'epave' ? 6 : 4.4, c.z) : null, { cls: 'big' });
+  seeded(G.seed, () => buildZone(z)); const dens = G.mode === 'lobby' && !players.length && !starting ? 1 : DENSITY[G.N - 1];
+  if (net) net.items.forEach(([k, sc]) => { makeItem(k, 0, 0, 0).sc = sc; }); else for (const [k, n] of Object.entries(z.items)) for (let j = 0; j < Math.round(n * dens); j++) { const [px, pz] = z.piles[Math.floor(rnd(z.piles.length))], a = rnd(TAU), d = Math.sqrt(rnd()) * 8; makeItem(k, clamp(px + Math.cos(a) * d, -36, 36), clamp(pz + Math.sin(a) * d, -36, 21), undefined); }
+  for (const d of z.giants) { const [m, y, h] = GIANTS[d.kind](); scene.add(m); m.rotation.y = rnd(-.4, .4); const g = { ...d, m, y, h, pos: V(d.x, y, d.z), vel: V(), who: new Set(), alive: true, vis: 0 }; g.L = label('', () => g.alive && seen(g.pos, 13) ? V(g.pos.x, g.pos.y + g.h / 2 + .8, g.pos.z) : null, { cls: 'big' }); giants.push(g); }
+  for (const c of decor.cuts) c.L = label('', () => c.alive && (c.soft ? c.hit : seen(c.pos, c.r + 8)) ? V(c.x, c.kind === 'epave' ? 6 : 4.4, c.z) : null, { cls: 'big' });
   G.total = items.length + giants.length + decor.cuts.reduce((s, c) => s + (c.give && !c.soft ? c.give[1] : 0), 0);
   G.cleared = G.time = G.combo = G.comboT = 0; G.vac.tank = []; G.vac.power = 2; G.comp = { cat: {}, idle: 0, press: 0 }; BELT.jam = null;
   Object.assign(nozzle, { holder: null, on: false, clog: 0, sucking: false }); nozzle.pos.set(-12, .7, BASE_Z - 5);
   G.stats = { lots: 0, octo: 0, broken: 0, vac: 0, bestCombo: 0, dunk: 0, fastGiant: 0, half: 0, sucked: 0, kelp: 0, whale: 0, cubes: 0, sold: 0, crab: 0 };
-  Events.reset(); updateGrime(items, 0, 1); for (let k = 0; k < 40; k++) physics(.03);
+  Events.reset(); updateGrime(items, 0, 1); if (!net) for (let k = 0; k < 40; k++) physics(.03);
 }
+function erasePlayer(p) { freeTree(p.g); p.L.kill(); if (p.H) p.H.kill(); }
+function clearPlayers() { players.forEach(erasePlayer); players = []; Net.locate(); crabs.forEach(c => freeTree(c.m)); crabs = []; }
 function startZone(i) {
-  G.N = Math.max(1, joined.length); starting = true; players.forEach(p => { freeTree(p.g); p.L.kill(); }); players = []; crabs.forEach(c => freeTree(c.m)); crabs = [];
+  Net.tidy(); G.N = Math.max(1, joined.length); starting = true; clearPlayers();
   loadZone(i); joined.forEach((s, k) => makePlayer(k, s)); applyUpgrades(); starting = false;
   const pool = CONTRACTS.filter(c => (!c.multi || G.N > 1) && (!c.needs || c.needs(G)) && !(c.id === 'poulpe' && !G.opts.events)); G.contracts = [];
   while (G.contracts.length < 3) { const c = pool.splice(Math.floor(rnd(pool.length)), 1)[0]; G.contracts.push({ c, v: 0, ok: false, ko: false }); }
@@ -57,9 +60,12 @@ function makePlayer(idx, input) {
   const legs = [-1, 1].map(s => limb(s * .26, -.7, [[cyl(.18, .16, .5), dk, 0, -.2], [box(.42, .1, .95), 0xffe9c4, 0, -.48, .26]]));
   const p = { idx, input, g, b, head, eyes, arms, legs, pos: V((idx - (G.N - 1) / 2) * 3, 1.6, BASE_Z - 7), vel: V(), face: NORTH.clone(), intent: V(), held: [], handle: null, stun: 0, ko: 0, o2: maxO2(), dash: 0, dashCd: 0, cut: null, pg: false, pa: false, ph: false, kick: 0, tilt: 0, st: { sold: 0, sucked: 0, broken: 0, ko: 0, dist: 0 } };
   if (zone.dark) { p.lamp = new THREE.SpotLight(0xe6f6ff, [230, 420, 800][G.lvl('lampe')], [22, 32, 46][G.lvl('lampe')], [.55, .66, .8][G.lvl('lampe')], .55, 1.25); p.lamp.position.set(0, 2.6, -.5); p.lamp.target.position.set(0, -1, 7); g.add(p.lamp, p.lamp.target); const h = new THREE.PointLight(COLORS[idx], 7, 9, 1.4); h.position.y = 2; g.add(h); }
-  scene.add(g); p.L = label(pname(idx), () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'who' }); p.L.d.style.setProperty('--c', hex(c)); players.push(p); return p;
+  scene.add(g); p.L = label(pname(idx), () => V(p.pos.x, p.pos.y + 2, p.pos.z), { cls: 'who' }); p.L.d.style.setProperty('--c', hex(c)); players.push(p); Net.locate(); return p;
 }
 function near(pos, r) { return players.some(p => dXZ(p.pos, pos) < r); }
+/** Plongeurs que cet écran suit : tous sur un même PC, seulement ceux d'ici en réseau. */
+const here = () => Net.role && Net.locals.length ? Net.locals : players;
+const seen = (pos, r) => here().some(p => dXZ(p.pos, pos) < r);
 function release(p, spill) {
   if (nozzle.holder === p) { nozzle.holder = null; nozzle.on = false; }
   if (p.handle) { p.handle.who.delete(p); p.handle = null; }
@@ -125,11 +131,12 @@ function dumpTank() {
   const v = G.vac; if (!v.tank.length) { UI.toast('La cuve est vide'); return false; }
   v.tank.forEach((it, i) => { it.state = 'belt'; it.bx = BELT.x0 - i * .42; it.jamOk = false; }); v.tank = []; v.fullT = 0; Base.arm.userData.t = .5; Sound.hiss(.5, 700, .25); Sound.tone(140, .2, 'square', .08); return true;
 }
+function tuneLamps() { const l = G.lvl('lampe'); for (const p of players) if (p.lamp) { p.lamp.intensity = [230, 420, 800][l]; p.lamp.distance = [22, 32, 46][l]; p.lamp.angle = [.55, .66, .8][l]; } }
 function buy(u) {
   const l = G.lvl(u.id); if (l >= u.max) { UI.toast(`${u.nom} : niveau maximum`); return; }
   const c = price(u); if (G.credits < c) { UI.toast(`Il manque ${Math.ceil(c - G.credits)} ₡`); Sound.tone(160, .2, 'square', .06, -40); return; }
   G.credits -= c; G.owned[u.id] = l + 1; applyUpgrades(); UI.toast(`${u.nom} : ${u.desc[l]}`); Sound.jingle(); const pd = pads.find(q => q.u === u); burst(pd.p.clone().setY(1), 26, 0xffd94a, 8);
-  if (u.id === 'o2') players.forEach(p => p.o2 = maxO2()); if (u.id === 'lampe') players.forEach(p => { if (p.lamp) { p.lamp.intensity = [230, 420, 800][l + 1]; p.lamp.distance = [22, 32, 46][l + 1]; p.lamp.angle = [.55, .66, .8][l + 1]; } }); Save.write();
+  if (u.id === 'o2') players.forEach(p => p.o2 = maxO2()); if (u.id === 'lampe') tuneLamps(); Save.write();
 }
 
 // ---------- Mises à jour ----------
@@ -187,6 +194,7 @@ function updateKelp(dt) {
     else if (G.clean < .9 && (c.wait -= dt) <= 0) { c.alive = c.m.visible = true; c.hp = c.max; c.grow = .05; }
   }
 }
+function giantLabel(g, n) { const need = Math.min(g.need, G.N); g.L.set(locked(g) ? `${g.nom} · ${g.whale ? 'coupez les filets' : 'enchaînée'}` : `${g.nom} · ${n}/${need} porteur${need > 1 ? 's' : ''} · ${g.val} ₡`); }
 function updateGiants(dt) {
   for (const g of giants) {
     if (!g.alive) continue; const n = g.who.size, need = Math.min(g.need, G.N), dir = V(); for (const p of g.who) dir.add(p.intent); if (n) dir.divideScalar(n);
@@ -196,18 +204,21 @@ function updateGiants(dt) {
     g.vis = lerp(g.vis, n ? .9 + G.lvl('ballons') * .5 + Math.sin(G.time * 3) * .12 : 0, 1 - Math.pow(.02, dt)); g.pos.y = g.y + g.vis;
     let k = 0; for (const p of g.who) { const a = k++ / n * TAU + g.m.rotation.y; p.pos.x = g.pos.x + Math.cos(a) * 3; p.pos.z = g.pos.z + Math.sin(a) * 3; p.face.set(g.pos.x - p.pos.x, 0, g.pos.z - p.pos.z).normalize(); }
     if (n && g.vel.lengthSq() > 4 && Math.random() < dt * 10) puff(tv.set(g.pos.x, .4, g.pos.z), 1, 2);
-    g.L.set(locked(g) ? `${g.nom} · ${g.whale ? 'coupez les filets' : 'enchaînée'}` : `${g.nom} · ${n}/${need} porteur${need > 1 ? 's' : ''} · ${g.val} ₡`);
+    giantLabel(g, n);
     if (dXZ(g.pos, COMPTOIR) < 6) {
       g.alive = false; g.m.visible = false; for (const p of g.who) { p.handle = null; p.st.sold += g.val / n; } g.who.clear(); G.credits += g.val; G.cleared++; if (G.time < 240) G.stats.fastGiant = 1; if (!G.stats.half && G.clean >= .5) G.stats.half = 1;
       popup(`+${g.val} ₡`, COMPTOIR.clone().setY(5), 'huge'); burst(COMPTOIR.clone().setY(3), 90, 0xffd94a, 14, .22); G.shake = .5; Sound.fanfare(); UI.toast(`${g.nom} : livraison réussie`);
     }
   }
 }
+function aimNozzle(h) { const n = nozzle; n.dir.copy(h.face); n.pos.copy(h.pos).addScaledVector(h.face, 1.6); n.pos.y = h.pos.y - .2; }
+const suckRange = () => 2.9 + G.vac.power * 1.05;
+function suckBubbles(dt) { const n = nozzle, R = n.R; if (Math.random() < dt * 26) { const a = rnd(-.5, .5), d = rnd(R * .4, R), x = n.dir.x * Math.cos(a) - n.dir.z * Math.sin(a), z = n.dir.z * Math.cos(a) + n.dir.x * Math.sin(a); Bub.add(n.pos.x + x * d, rnd(.4, 2.4), n.pos.z + z * d, -x * 14, 0, -z * 14, .1, .5); } }
 function updateVacuum(dt) {
-  const v = G.vac, n = nozzle, h = n.holder, full = v.tank.length >= v.cap; if (h) { n.dir.copy(h.face); n.pos.copy(h.pos).addScaledVector(h.face, 1.6); n.pos.y = h.pos.y - .2; } else n.pos.y = Math.max(.7, n.pos.y - dt * 2);
+  const v = G.vac, n = nozzle, h = n.holder, full = v.tank.length >= v.cap; if (h) aimNozzle(h); else n.pos.y = Math.max(.7, n.pos.y - dt * 2);
   n.sucking = !!(h && n.on && !n.clog && !full);
   if (n.sucking && kelpAt(n.pos)) { n.kelp = (n.kelp || 0) + dt; if (n.kelp > 3) { n.kelp = 0; n.clog = 3; n.sucking = false; UI.toast('Algues dans la buse : tapez « action » trois fois'); Sound.tone(110, .35, 'square', .1); } } else n.kelp = Math.max(0, (n.kelp || 0) - dt);
-  const R = n.R = 2.9 + v.power * 1.05;
+  const R = n.R = suckRange();
   if (n.sucking) {
     for (const it of items) {
       if (it.state !== 'free') continue; const dx = it.pos.x - n.pos.x, dy = (it.pos.y - n.pos.y) * .6, dz = it.pos.z - n.pos.z, d = Math.hypot(dx, dy, dz) || .01; if (d > R + 1) continue; if ((dx * n.dir.x + dz * n.dir.z) / d < .35 && d > 1.6) continue;
@@ -221,14 +232,15 @@ function updateVacuum(dt) {
       }
     }
     if (v.power >= 4) for (const p of players) { if (p === h || p.stun > 0 || p.handle || p.ko > 0) continue; const d = dXZ(p.pos, n.pos); if (d > R) continue; const dx = p.pos.x - n.pos.x, dz = p.pos.z - n.pos.z; if (dx * n.dir.x + dz * n.dir.z < 0) continue; const a = -(v.power - 3) * 22 * dt / Math.max(d, .1); p.vel.x += dx * a; p.vel.z += dz * a; if (d < 1.7) { release(p, true); p.pos.set(TANK.x + rnd(-1, 1), 5, TANK.z - 3.5); p.vel.set(rnd(-5, 5), 0, -16); p.stun = 1.6; h.st.sucked++; G.stats.sucked++; UI.toast(`${pname(p.idx)} : recyclage réussi`); Sound.tone(500, .7, 'sine', .2, -420); puff(p.pos, 20); } }
-    if (Math.random() < dt * 26) { const a = rnd(-.5, .5), d = rnd(R * .4, R), x = n.dir.x * Math.cos(a) - n.dir.z * Math.sin(a), z = n.dir.z * Math.cos(a) + n.dir.x * Math.sin(a); Bub.add(n.pos.x + x * d, rnd(.4, 2.4), n.pos.z + z * d, -x * 14, 0, -z * 14, .1, .5); }
+    suckBubbles(dt);
   }
   // Bob vide la cuve quand personne ne s'en charge.
   if (v.tank.length) { v.fullT += dt; if (!near(LEVER, 2.8) && v.fullT > (full ? 2.5 : !n.on || v.tank.length > 12 ? 5 : 10)) dumpTank(); } else v.fullT = 0;
 }
 function blast(at, R, pow) { for (const it of items) if (it.state === 'free') { const d = Math.max(.5, dXZ(it.pos, at)); if (d < R) { const k = pow * (1 - d / R) / d; it.vel.x += (it.pos.x - at.x) * k; it.vel.z += (it.pos.z - at.z) * k; it.vel.y += pow * .5 * (1 - d / R); } } for (const p of players) { const d = Math.max(.5, dXZ(p.pos, at)); if (d < R * .7 && p.ko <= 0) { p.vel.x += (p.pos.x - at.x) / d * pow; p.vel.z += (p.pos.z - at.z) / d * pow; hurt(p, .7); } } G.shake = Math.max(G.shake, .6); Sound.boom(); puff(tv.copy(at).setY(1), 40, 9, .35); }
+const beltSpeed = () => [3.4, 6.8, 10][G.lvl('tapis')] * (BELT.jam ? 0 : 1);
 function updateBelt(dt) {
-  const v = [3.4, 6.8, 10][G.lvl('tapis')] * (BELT.jam ? 0 : 1), c = G.comp, lv = G.lvl('compact'); BELT.off = (BELT.off || 0) + v * dt; c.idle += dt; c.press = Math.max(0, c.press - dt * 3);
+  const v = beltSpeed(), c = G.comp, lv = G.lvl('compact'); BELT.off = (BELT.off || 0) + v * dt; c.idle += dt; c.press = Math.max(0, c.press - dt * 3);
   for (const it of items) {
     if (it.state !== 'belt') continue; const was = it.bx; it.bx += v * dt;
     if (it.t.clog && !BELT.jam && !it.jamOk && was < -1 && it.bx >= -1) { it.jamOk = Math.random() < .35; if (!it.jamOk) { BELT.jam = it; UI.toast(`${it.t.nom} coincé : le tapis est bloqué`); Sound.tone(130, .4, 'square', .09); } }
@@ -278,9 +290,10 @@ function updateCrabs(dt) {
   }
 }
 
+function cutLabels(dt) { for (const c of decor.cuts) if (c.alive) { c.hit = Math.max(0, c.hit - dt); c.L.set(`${c.nom} · ${Math.ceil(c.hp / c.max * 100)} %`); } }
 function update(dt) {
   G.time += dt; updateKelp(dt); updatePlayers(dt); updateGiants(dt); updateVacuum(dt); updateBelt(dt); updateCrabs(dt); physics(dt); Events.update(dt);
-  for (const c of decor.cuts) if (c.alive) { c.hit = Math.max(0, c.hit - dt); c.L.set(`${c.nom} · ${Math.ceil(c.hp / c.max * 100)} %`); }
+  cutLabels(dt);
   if ((G.comboT -= dt) <= 0) G.combo = 0; G.grT = (G.grT || 0) - dt; if (G.grT <= 0) { G.grT = .15; updateGrime(items, G.clean, .16); }
   Sound.energy = lerp(Sound.energy, clamp(G.clean * .6 + (nozzle.sucking ? .25 : 0) + G.combo * .02, 0, 1), dt * .5);
   for (const k of G.contracts) if (!k.ok && !k.ko) { k.v = Math.min(k.c.n, k.c.get(G.stats, G.cleared >= G.total)); if (k.v >= k.c.n) { k.ok = true; G.credits += k.c.pay * (1 + G.zi); UI.toast(`Contrat rempli : +${k.c.pay * (1 + G.zi)} ₡`); Sound.jingle(); } else if (k.c.fail && k.c.fail(G.stats, G.time)) k.ko = true; }
@@ -312,7 +325,8 @@ const Save = {
     } catch (e) { /* stockage indisponible ou illisible : on joue sans sauvegarde */ }
     G.credits = D.credits; G.owned = D.owned; D.opts = O;
   },
-  write() { this.d.credits = Math.round(G.credits); this.d.owned = G.owned; try { const r = JSON.stringify(this.d); localStorage.setItem('deepsweep', r); this.raw = r; } catch (e) { /* idem */ } },
+  // Chez un ami, G décrit la partie de l'hôte : la nôtre ne bouge pas.
+  write() { if (Net.role !== 'guest') { this.d.credits = Math.round(G.credits); this.d.owned = G.owned; } try { const r = JSON.stringify(this.d); localStorage.setItem('deepsweep', r); this.raw = r; } catch (e) { /* idem */ } },
   // Page fermée en pleine zone : comme « Quitter », les crédits restent et la zone est à refaire. raw : on n'écrase pas ce qu'un autre onglet a enregistré depuis.
   leave() { if (G.mode === 'play' || G.mode === 'pause') try { if (localStorage.getItem('deepsweep') === this.raw) this.write(); } catch (e) { /* idem */ } },
   reset() { this.d.credits = G.credits = 0; this.d.owned = G.owned = {}; this.d.stars = {}; this.d.best = {}; this.d.open = {}; G.vac.max = 3; this.write(); },
