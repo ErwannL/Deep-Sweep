@@ -1,4 +1,4 @@
-param([string]$Version = "0.5.0")
+param([string]$Version = "0.5.1")
 # Compile le lanceur et y colle le setup Inno -> Build\DeepSweep-v<ver>.exe
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot; $build = Join-Path $here "..\..\Build"
