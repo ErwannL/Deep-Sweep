@@ -18,17 +18,23 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const SECU = { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' };
 
 const reglages = { plein: true, ...(() => { try { return JSON.parse(fs.readFileSync(dans('fenetre.json'), 'utf8')); } catch { return {}; } })() };
-let win = null, contenu, maj, salon, arrets = 0;
+let win = null, contenu, maj, salon, arrets = 0, demarre = false;
 const installe = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), 'desinstaller.exe'));
 
 function mettrePlein(v) { win.setFullScreen(v); reglages.plein = v; try { fs.writeFileSync(dans('fenetre.json'), JSON.stringify(reglages)); } catch { /* réglage oublié la prochaine fois */ } }
 // Chromium garde jusqu'à une minute la progression en mémoire : on l'écrit souvent sur le disque, pour ne rien perdre si le PC est coupé.
-const enregistrer = () => { try { session.defaultSession.flushStorageData(); } catch { /* fermeture en cours */ } };
+const vider = () => { try { session.defaultSession.flushStorageData(); } catch { /* fermeture en cours */ } };
+// Et il efface toute sa base quand le disque est plein ou qu'elle est abîmée : on garde une copie à part, relue par preload.cjs.
+const COPIE = dans('progression.json'); let copie = null;
+async function enregistrer() {
+  const s = await win.webContents.executeJavaScript(`localStorage.getItem('deepsweep')`).catch(() => null); vider(); if (!s || s === copie) return;
+  try { fs.writeFileSync(COPIE + '.tmp', s, { flush: true }); fs.renameSync(COPIE + '.tmp', COPIE); copie = s; } catch (e) { log('progression : copie impossible, ' + e.code); }
+}
 
 async function afficher() {
-  salon.quitter(); contenu.choisir(); await win.loadURL(PAGE);
+  salon.quitter(); contenu.choisir(); demarre = false; await win.loadURL(PAGE);
   // window.__ds est posé à la toute fin du démarrage du jeu.
-  if (await win.webContents.executeJavaScript('!!window.__ds')) return contenu.demarre();
+  if (demarre = await win.webContents.executeJavaScript('!!window.__ds')) return contenu.demarre();
   log(`jeu : ${contenu.id} ne démarre pas`); if (contenu.reculer()) return afficher();
 }
 
@@ -43,30 +49,37 @@ function ouvrir() {
   w.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && !i.isAutoRepeat && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { mettrePlein(!win.isFullScreen()); e.preventDefault(); } });
   // Mémoire ou pilote graphique : on recharge, la progression est sur le disque.
   w.on('render-process-gone', (e, d) => {
-    log(`page arrêtée : ${d.reason} ${d.exitCode}`); if (d.reason === 'clean-exit') return; if (++arrets <= 2) return void afficher();
+    log(`page arrêtée : ${d.reason} ${d.exitCode}`); if (d.reason === 'clean-exit') return;
+    const relancer = () => afficher().catch(e => log('page : ' + e.message));
+    if (!demarre && contenu.reculer()) return void relancer(); if (++arrets <= 2) return void relancer();
     dialog.showErrorBox('Deep Sweep', `Le jeu s'est arrêté plusieurs fois. Mettez à jour le pilote de votre carte graphique, puis relancez-le.\n\nDétails : ${dans('journal.txt')}`); app.quit();
   });
-  win.on('query-session-end', enregistrer);
+  win.on('query-session-end', vider);
+  // Avant de fermer : ce que la page écrit en se fermant arrive parfois trop tard. Une page bloquée n'est pas attendue.
+  let fini = false; win.on('close', e => {
+    if (fini || !demarre) return; e.preventDefault(); fini = true;
+    const garder = w.executeJavaScript('window.__ds.Save.leave()').then(enregistrer).catch(() => { /* page arrêtée */ }); Promise.race([garder, new Promise(r => setTimeout(r, 1500))]).then(() => { if (!win.isDestroyed()) win.close(); });
+  });
 }
 
 const local = e => e.senderFrame?.url === PAGE;
-ipcMain.on('plein', e => { e.returnValue = win.isFullScreen(); }); ipcMain.on('mettre-plein', (e, v) => { if (local(e)) mettrePlein(v === true); }); ipcMain.on('quitter', e => { if (local(e)) win.close(); });
+ipcMain.on('plein', e => { e.returnValue = win.isFullScreen(); }); ipcMain.on('mettre-plein', (e, v) => { if (local(e)) mettrePlein(v === true); }); ipcMain.on('secours', e => { try { e.returnValue = fs.readFileSync(COPIE, 'utf8'); log('progression : copie reprise'); } catch { e.returnValue = null; } }); ipcMain.on('quitter', e => { if (local(e)) win.close(); });
 // Partie sur plusieurs PC. En arrière-plan, la fenêtre de l'hôte doit continuer à calculer.
 ipcMain.handle('salon-heberger', async e => { if (!local(e)) return { erreur: 'Refusé.' }; const r = await salon.heberger(); if (!r.erreur) win.webContents.setBackgroundThrottling(false); return r; });
 ipcMain.handle('salon-rejoindre', (e, a) => local(e) ? salon.rejoindre(a) : { erreur: 'Refusé.' });
-ipcMain.on('salon-envoyer', (e, id, t, perissable) => { if (local(e)) salon.envoyer(id, t, perissable === true); }); ipcMain.on('salon-exclure', (e, id, bannir) => { if (local(e)) salon.exclure(id, bannir === true); });
+ipcMain.on('salon-envoyer', (e, id, t, perissable) => { if (local(e)) salon.envoyer(id, t, perissable === true); }); ipcMain.on('salon-exclure', (e, id, message, bannir) => { if (local(e)) salon.exclure(id, message, bannir === true); });
 ipcMain.on('salon-quitter', e => { if (local(e)) { salon.quitter(); win.webContents.setBackgroundThrottling(true); } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
-  app.on('window-all-closed', () => { enregistrer(); app.quit(); });
+  app.on('window-all-closed', () => { vider(); app.quit(); });
   app.on('will-quit', () => { try { maj?.installer(); } catch (e) { log('application : ' + e.message); } });
   app.on('child-process-gone', (e, d) => log(`processus ${d.type} arrêté : ${d.reason} ${d.exitCode}`));
   app.whenReady().then(async () => {
     const telecharger = (u, o) => net.fetch(u, o); Menu.setApplicationMenu(null);
-    // Le jeu n'a besoin d'aucune autorisation (caméra, position, notifications…).
-    session.defaultSession.setPermissionRequestHandler((w, p, ok) => ok(false)); session.defaultSession.setPermissionCheckHandler(() => false);
+    // Une seule autorisation : garder l'écran allumé pendant une partie. Ni caméra, ni position, ni notifications…
+    const permis = p => p === 'screen-wake-lock'; session.defaultSession.setPermissionRequestHandler((w, p, ok) => ok(permis(p))); session.defaultSession.setPermissionCheckHandler((w, p) => permis(p));
     contenu = creerContenu({ version: app.getVersion(), livre: path.join(__dirname, app.isPackaged ? 'jeu' : '../prototype'), cache: dans('jeu'), telecharger, log, branche: process.env.DEEP_SWEEP_BRANCHE });
     salon = creerSalon({ fichier: f => contenu.fichier(f), types: TYPES, recu: (...m) => { if (win && !win.isDestroyed()) win.webContents.send('salon', ...m); }, log });
     log(`Deep Sweep ${app.getVersion()}, Electron ${process.versions.electron}, ${os.version()} ${os.release()}, jeu ${contenu.id}`);
@@ -76,7 +89,7 @@ else {
     });
     // Nouveaux fichiers du jeu : on les attend 2,5 s, sinon ils serviront au prochain lancement. Hors ligne, on joue tout de suite.
     if (app.isPackaged || process.env.DEEP_SWEEP_BRANCHE) await Promise.race([contenu.reprendre().catch(e => log('jeu : pas de mise à jour, ' + e.message)), new Promise(r => setTimeout(r, 2500))]);
-    ouvrir(); setInterval(enregistrer, 5000); await afficher();
+    ouvrir(); setInterval(() => { if (demarre && !win.isDestroyed()) enregistrer(); }, 5000); afficher().catch(e => log('page : ' + e.message));
     if (installe) { maj = creerMaj({ version: app.getVersion(), dossier: dans('maj'), telecharger, log }); setTimeout(() => maj.preparer().catch(e => log('application : ' + e.message)), 15000); }
   });
 }

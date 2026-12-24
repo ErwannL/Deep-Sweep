@@ -78,7 +78,7 @@ function loop(now) {
   if (G.mode === 'lobby') { G.lobT = (G.lobT || 0) - dt; if (G.lobT <= 0) { G.lobT = .2; updateGrime([], 1, .1); } for (let i = 0; i < 1; i++) physics(dt); }
   // Machine trop lente : on coupe une fois les effets coûteux.
   if (G.mode === 'play' && Post.on && !G.opts.manual) { slow = raw > .04 ? slow + 1 : Math.max(0, slow - 2); if (slow > 120) { slow = 0; G.opts.quality = false; G.opts.manual = true; applyOpts(); UI.toast('Effets réduits pour rester fluide'); } }
-  UI.tick(dt); Sound.tick(); draw(dt); Net.flush(); Tap.endFrame();
+  UI.tick(dt); garderAllume(G.mode === 'play'); Sound.tick(); draw(dt); Net.flush(); Tap.endFrame();
 }
 Save.load(); applyOpts(); resize(); applyUpgrades(); { let i = 0; while (i + 1 < ZONES.length && Save.unlocked(i + 1)) i++; UI.sel = i; } UI.lobby(); Net.start(); requestAnimationFrame(loop);
 window.__ds = { G, Events, Save, UI, step(n, dt = 1 / 30) { for (let i = 0; i < n && G.mode === 'play'; i++) update(dt); }, draw, get players() { return players; }, get items() { return items; }, get giants() { return giants; }, get decor() { return decor; }, nozzle, BELT, V, dXZ, COMPTOIR, joined, startZone, grabOption, cutTarget, kelpAt, locked, price, buy };

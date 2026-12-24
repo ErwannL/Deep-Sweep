@@ -101,8 +101,8 @@ function creerSalon({ fichier, types, recu, log = () => {}, limites = {}, port =
       ws.send(texte);
     }
   }
-  return { heberger, rejoindre, envoyer, quitter, 
-    /** bannir : retiré par l'hôte, ce PC ne revient pas avant une nouvelle partie. */
-    exclure(id, bannir = false) { const ws = amis.get(id); if (ws) { amis.delete(id); if (bannir) retires.add(ws.ip); ws.close(1000); setTimeout(() => ws.terminate(), 1000).unref(); } } };
+  /** Ferme la porte à un ami, après un dernier message. bannir : retiré par l'hôte, ce PC ne revient pas avant une nouvelle partie. */
+  function exclure(id, message, bannir = false) { const ws = amis.get(id); if (!ws) return; amis.delete(id); if (bannir) retires.add(ws.ip); if (typeof message === 'string' && ws.readyState === 1) ws.send(message); ws.close(1000); setTimeout(() => ws.terminate(), 1000).unref(); }
+  return { heberger, rejoindre, envoyer, exclure, quitter };
 }
 module.exports = { creerSalon, lireAdresse, adresses, PORT };

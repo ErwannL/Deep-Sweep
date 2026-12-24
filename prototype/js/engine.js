@@ -11,7 +11,7 @@ const dXZ = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 const renderer = (() => {
   try { return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); } catch (e) {
-    const p = document.getElementById('panel'); p.hidden = false; p.innerHTML = '<div class="card"><h2>Pas de 3D ici</h2><p>Ce navigateur n’arrive pas à ouvrir WebGL, dont Deep Sweep a besoin.</p><p>Activez l’accélération matérielle dans ses réglages, ou essayez un autre navigateur à jour, puis rechargez la page.</p></div>'; throw e;
+    const p = document.getElementById('panel'); p.hidden = false; p.innerHTML = '<div class="card"><h2>Pas de 3D ici</h2>' + (window.appli ? '<p>Deep Sweep n’arrive pas à utiliser la carte graphique.</p><p>Mettez son pilote à jour, puis relancez le jeu (Alt + F4 pour le fermer).</p>' : '<p>Ce navigateur n’arrive pas à ouvrir WebGL, dont Deep Sweep a besoin.</p><p>Activez l’accélération matérielle dans ses réglages, ou essayez un autre navigateur à jour, puis rechargez la page.</p>') + '</div>'; throw e;
   }
 })();
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;

@@ -64,7 +64,7 @@ const Net = {
   },
   /** Qui ne se présente pas, ou ne prend jamais de place, ne garde pas une connexion. */
   welcome(id) {
-    const c = { id, seats: new Map(), ok: false, came: false, moves: 8, at: performance.now() }; this.peers.set(id, c); const out = why => { if (this.peers.get(id) === c) { this.tell(id, { t: 'bye', why }); appli.reseau.exclure(id); this.gone(id); } };
+    const c = { id, seats: new Map(), ok: false, came: false, moves: 8, at: performance.now() }; this.peers.set(id, c); const out = why => { if (this.peers.get(id) === c) this.dismiss(id, why); };
     setTimeout(() => { if (!c.ok) out('absent'); }, 5000); setTimeout(() => { if (!c.came) out('absent'); }, 20000);
   },
   /** Prendre et rendre sa place redessine l'accueil de tous : quelques fois de suite, puis une par seconde. */
@@ -76,7 +76,7 @@ const Net = {
   asked(id, t) {
     const c = this.peers.get(id); let m; try { m = JSON.parse(t); } catch (e) { return; } if (!c || !m || typeof m !== 'object') return;
     if (!c.ok) {
-      if (m.t !== 'hello') return; if (m.v !== RULES) { this.tell(id, { t: 'bye', why: 'version' }); appli.reseau.exclure(id); this.gone(id); return; }
+      if (m.t !== 'hello') return; if (m.v !== RULES) return this.dismiss(id, 'version');
       c.ok = true; this.tell(id, { t: 'hi', id }); this.tell(id, this.room()); if (this.inside() && this.seed === G.seed) { this.flush(true); this.tell(id, this.zone()); } return;
     }
     if (m.t === 'in') { for (const l of arr(m.i, 4)) { const e = arr(l, 4), s = c.seats.get(e[0]); if (s) { const b = int(e[3], 0, 7); s.in = { x: num(e[1], -1, 1), z: num(e[2], -1, 1), b, tap: (s.in ? s.in.tap : 0) | b, at: performance.now() }; } } return; }
@@ -99,7 +99,8 @@ const Net = {
     if (G.mode === 'lobby') { this.tidy(); UI.drawLobby(); }
   },
   tidy() { for (let i = joined.length - 1; i >= 0; i--) if (joined[i].gone) joined.splice(i, 1); },
-  kick(s) { this.tell(s.c, { t: 'bye', why: 'retire' }); appli.reseau.exclure(s.c, true); this.gone(s.c); },
+  kick(s) { this.dismiss(s.c, 'retire', true); },
+  dismiss(id, why, ban = false) { appli.reseau.exclure(id, JSON.stringify({ t: 'bye', why }), ban); this.gone(id); },
   removable() { const l = joined.map((j, i) => j.kind === 'net' && !j.gone ? `<button data-a="net-kick" data-i="${i}">Retirer ${esc(j.name)}</button>` : '').join(''); return l && `<div class="row" style="margin-top:12px">${l}</div>`; },
   /** Touches d'un invité. Muet depuis une demi-seconde (Wi-Fi perdu) : son plongeur s'arrête. */
   read(s) { const i = s.in; if (!i || performance.now() - i.at > 500) return NONE; const b = i.b | i.tap; i.tap = 0; return { x: i.x, z: i.z, grab: !!(b & 1), act: !!(b & 2), honk: !!(b & 4) }; },
@@ -269,7 +270,9 @@ const Net = {
   panel() {
     let last = ''; try { last = text(localStorage.getItem('deepsweep-ami'), 60); } catch (e) { /* idem */ } const app = window.appli && appli.reseau, at = location.search === '?salon' ? location.host : last;
     const field = `<label for="net-ad">Adresse de la partie<input id="net-ad" maxlength="60" autocomplete="off" spellcheck="false" placeholder="192.168.1.12:${PORT}" value="${esc(at)}"></label>`;
-    if (this.role) UI.panel(`<h2>Plusieurs PC</h2>${this.role === 'host' ? this.invite() + '<div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-unhost">Fermer la partie</button></div>' : '<p>Vous jouez chez un ami. Il choisit la zone et lance la plongée.</p><div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-quit">Quitter la partie</button></div>'}`, () => {});
+    // Application plus ancienne que les fichiers du jeu, qu'elle reprend toute seule.
+    if (window.appli && !app) UI.panel('<h2>Plusieurs PC</h2><p>Votre jeu Windows doit d’abord se mettre à jour. Laissez-le ouvert une minute, fermez-le, puis relancez-le.</p><button class="go" data-a="close">Fermer</button>', () => {});
+    else if (this.role) UI.panel(`<h2>Plusieurs PC</h2>${this.role === 'host' ? this.invite() + '<div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-unhost">Fermer la partie</button></div>' : '<p>Vous jouez chez un ami. Il choisit la zone et lance la plongée.</p><div class="row"><button class="go" data-a="close">Continuer</button><button data-a="net-quit">Quitter la partie</button></div>'}`, () => {});
     else UI.panel(`<h2>Plusieurs PC</h2>${app ? '<p>Tous les PC doivent être sur le même réseau (même box).</p><p><b>Héberger</b> : votre progression sert à tout le monde. Si Windows demande une autorisation, acceptez pour les réseaux privés. N’hébergez que sur un réseau de confiance, comme chez vous.</p><button class="go" data-a="net-host">Héberger</button><p style="margin-top:20px"><b>Rejoindre</b> : écrivez l’adresse affichée chez votre ami.</p>' : '<p>Un seul d’entre vous a besoin du jeu Windows : il ouvre « Plusieurs PC » et choisit « Héberger ». Les autres, sur le même réseau (même box), écrivent ici l’adresse affichée chez lui.</p>'}${field}<div class="row"><button ${app ? '' : 'class="go" '}data-a="net-join">Rejoindre</button><button data-a="close">Fermer</button></div>`, () => {});
     const f = $('net-ad'); if (f) f.addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.act('join'); } else if (e.code === 'Escape') { e.preventDefault(); f.blur(); UI.close(); } });
   },

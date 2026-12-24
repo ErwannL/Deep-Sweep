@@ -1,6 +1,6 @@
 # Deep Sweep — Prototype jouable v2
 
-Jeu navigateur complet, 1 à 4 joueurs sur le même écran, pour **valider le fun** avant le portage Unreal Engine (voir `../GDD.md`).
+Jeu navigateur complet, 1 à 4 joueurs sur le même écran ou sur plusieurs PC du même réseau, pour **valider le fun** avant le portage Unreal Engine (voir `../GDD.md`).
 
 ## Lancer
 Double-cliquer sur `index.html` (Chrome, Edge, Firefox ou Safari). Aucune installation, fonctionne hors ligne. La progression est enregistrée dans le navigateur.
@@ -18,6 +18,14 @@ Double-cliquer sur `index.html` (Chrome, Edge, Firefox ou Safari). Aucune instal
 - **Échap / P / Start** : pause et options.
 
 Chaque joueur doit écrire son **pseudo** sur sa place à l'accueil avant de plonger (« Appeler » en tire un au hasard) ; il est retenu pour la fois suivante.
+
+## Jouer sur plusieurs PC
+Bouton « Plusieurs PC » de l'accueil. **Il faut le jeu Windows sur un seul PC**, celui qui héberge : il affiche une adresse, par exemple `http://192.168.1.12:8800`. Les amis l'ouvrent dans un navigateur, ou la tapent dans leur jeu Windows. 4 plongeurs en tout, plusieurs par PC si besoin ; on peut arriver, partir et revenir en pleine plongée.
+
+- L'hôte calcule toute la partie ; les amis envoient leurs touches et reçoivent l'état du monde (`js/net.js`). Rien ne passe par Internet.
+- Les crédits et les zones débloquées sont ceux de l'hôte. La progression des amis ne change pas.
+- Pas de code d'accès : à garder pour un réseau de confiance, comme à la maison. L'hôte peut retirer un joueur.
+- Tout ce qui vient d'un autre PC est contrôlé avant usage (type, bornes, longueur) : ajouter un message, c'est ajouter son contrôle. Ce qui change dans les règles du jeu change la signature `RULES`, et deux versions différentes refusent de jouer ensemble.
 
 ## Contenu
 - **5 zones** à débloquer, chacune avec sa mécanique : le Lagon (courant), le Cimetière des Bateaux (épaves à découper), la Forêt d'Algues (algues qui repoussent, baleine à libérer), le Volcan (geysers, lave), la Fosse Abyssale (obscurité, baudroie, *Nautilette* enchaînée).
@@ -40,6 +48,7 @@ Chaque joueur doit écrire son **pseudo** sur sa place à l'accueil avant de plo
 | `js/game.js` | Simulation et sauvegarde |
 | `js/events.js` | Événements et baudroie |
 | `js/ui.js` | Menus, affichage, entrées |
+| `js/net.js` | Partie sur plusieurs PC |
 | `js/audio.js` | Sons et musique |
 | `js/main.js` | Boucle et animations |
 
@@ -54,4 +63,7 @@ node tests/playthrough.js 4 4
 ```bash
 node tests/partie.js 2 chrome
 ```
-Le premier vérifie chaque mécanique, les menus et ce qui dépend du navigateur (ajouter `mech`, `menus` ou `navigateur` pour une seule partie). Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %. Le troisième joue en temps réel sur le site en ligne, dans le Chrome du PC, et mesure la fluidité (`playwright-core` suffit).
+```bash
+node tests/reseau.js
+```
+Le premier vérifie chaque mécanique, les menus et ce qui dépend du navigateur (ajouter `mech`, `menus` ou `navigateur` pour une seule partie). Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %. Le troisième joue en temps réel sur le site en ligne, dans le Chrome du PC, et mesure la fluidité (`playwright-core` suffit). Le dernier fait jouer un hôte et un ami dans deux pages reliées par le vrai serveur de l'application (`npm ci` dans `../windows` d'abord) ; `partie`, `menus` ou `securite` pour une seule partie.

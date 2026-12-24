@@ -52,6 +52,13 @@ const Plein = window.appli ? { ok: true, get: appli.plein, set: appli.mettrePlei
   set: v => { (v ? document.documentElement.requestFullscreen().then(() => navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(['Escape'])) : document.exitFullscreen()).catch(() => { /* refusé par le navigateur */ }); },
 };
 document.addEventListener('fullscreenchange', () => { if (!Plein.get()) UI.pause(); });
+addEventListener('resize', () => { const e = $('o-plein'); if (e) e.checked = Plein.get(); });
+// À la manette seule, l'écran s'éteindrait en pleine partie : le système ne compte pas la manette comme une activité.
+let veille = null;
+function garderAllume(oui) {
+  if (oui === !!veille || !navigator.wakeLock) return;
+  if (oui) veille = navigator.wakeLock.request('screen').catch(() => null); else { veille.then(v => v && v.release()); veille = null; }
+}
 
 const esc = t => t.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n), mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');

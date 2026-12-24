@@ -15,12 +15,12 @@ function lireVersion(r) {
 
 function creerMaj({ version, dossier, telecharger, log = () => {}, lancer = spawn }) {
   const essais = path.join(dossier, 'essais.json'); let pret = null;
-  const lireEssais = v => { try { const e = JSON.parse(fs.readFileSync(essais, 'utf8')); return e.version === v ? e.n : 0; } catch { return 0; } };
+  // Trois lancements au plus par jour : un installateur que Windows ou l'antivirus bloque n'est pas relancé à chaque fermeture.
+  const lireEssais = v => { try { const e = JSON.parse(fs.readFileSync(essais, 'utf8')); return e.version === v && Date.now() - e.le < 864e5 ? e.n : 0; } catch { return 0; } };
   async function preparer() {
     const r = await telecharger(`https://api.github.com/repos/${DEPOT}/releases/latest`, { cache: 'no-store', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
     const m = lireVersion(await r.json());
     if (!m || !plusRecent(m.version, version)) { fs.rmSync(dossier, { recursive: true, force: true }); return false; }
-    // Un installateur que Windows ou l'antivirus bloque n'est pas relancé à chaque fermeture.
     if (lireEssais(m.version) >= 3) return false;
     fs.mkdirSync(dossier, { recursive: true }); const f = path.join(dossier, `Deep-Sweep-${m.version}.exe`), part = f + '.part';
     if (!fs.existsSync(f) || await sha256(f) !== m.sha) {
@@ -34,7 +34,7 @@ function creerMaj({ version, dossier, telecharger, log = () => {}, lancer = spaw
   }
   /** À la fermeture du jeu. L'installateur attend que l'application soit bien fermée ; /S : sans fenêtre, et sans relancer le jeu. */
   function installer() {
-    if (!pret) return false; fs.writeFileSync(essais, JSON.stringify({ version: pret.version, n: lireEssais(pret.version) + 1 }));
+    if (!pret) return false; fs.writeFileSync(essais, JSON.stringify({ version: pret.version, n: lireEssais(pret.version) + 1, le: Date.now() }));
     const p = lancer(pret.f, ['/S'], { detached: true, stdio: 'ignore' }); p.on('error', e => log('application : installateur refusé, ' + e.message)); p.unref(); pret = null; return true;
   }
   return { preparer, installer };
