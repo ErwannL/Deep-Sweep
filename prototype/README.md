@@ -51,4 +51,7 @@ node tests/features.js
 ```bash
 node tests/playthrough.js 4 4
 ```
-Le premier vérifie chaque mécanique, les menus et ce qui dépend du navigateur (ajouter `mech`, `menus` ou `navigateur` pour une seule partie). Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %.
+```bash
+node tests/partie.js 2 chrome
+```
+Le premier vérifie chaque mécanique, les menus et ce qui dépend du navigateur (ajouter `mech`, `menus` ou `navigateur` pour une seule partie). Le second fait nettoyer une zone (0 à 4, dans l'ordre de l'accueil) par 1 à 4 bots jusqu'à 100 %. Le troisième joue en temps réel sur le site en ligne, dans le Chrome du PC, et mesure la fluidité (`playwright-core` suffit).
